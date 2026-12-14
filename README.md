@@ -2,7 +2,7 @@
 
 本仓库承载两样东西，都以 GitHub Pages 静态托管（`https://xyz921746.github.io/web/`）：
 
-- **插件商店索引**：`store/index.json` + `store/packages/*.zip`，应用内「插件市场」从这里拉索引、下 zip；
+- **插件商店索引**：`store/index.json`（人工维护）+ `store/community.json`（`elainachat-mod` topic 自动收录）+ `store/packages/*.zip`，应用内「插件市场」由服务端自动拉取并合并这两份索引，用户不需要手动填写索引地址；
 - **官网**：`index.html` / `catalog.js` / `models/` 等静态页。
 
 程序本体（宿主）在 [`XYZ921746/ElainaChat-mod`](https://github.com/XYZ921746/ElainaChat-mod)；本仓库只放插件生态与官网，**改宿主请去那边提 PR**。
@@ -16,6 +16,8 @@
 | `store/community.json` | 自动收录索引：由 `scripts/scan-topic.mjs` 扫描 GitHub topic 生成，未审核 |
 | `store/packages/` | 打包产物 `<id>-<版本>.zip`（zip 根目录直接是文件，不要再套一层目录） |
 | `store/models.json` | Live2D 模型索引（与插件索引平行，投稿走 `models/submit/` 页） |
+| `scripts/scan-topic.mjs` | 扫描 `elainachat-mod` topic，校验根目录 `manifest.json`，生成 `store/community.json` |
+| `.github/workflows/community.yml` | 每 6 小时跑一次扫描并提交索引；也可在 Actions 页手动触发 |
 
 ## 自动收录（打 topic，无需 PR）
 
@@ -23,10 +25,11 @@
 
 1. 仓库**根目录**放 `manifest.json`（至少有 `id`、`name`、`version`、`entry`；`id` 只能用字母 / 数字 / `.` / `_` / `-`，最长 64 字符）；
 2. 仓库 **About → Topics** 加 `elainachat-mod`；
-3. 等定时扫描（`.github/workflows/community.yml`，每 6 小时一次）把仓库收进 `store/community.json`，应用内市场和商店页会自动显示。
+3. 等定时扫描（`.github/workflows/community.yml`，每 6 小时一次）把仓库收进 `store/community.json`，应用内市场和商店页会自动显示；维护者也可以在 GitHub Actions 的 `community-index` 里点 **Run workflow** 立即扫描。
 
 - 一个仓库只放一个插件，`manifest.json` 必须在仓库根目录；安装包由 GitHub 源码 zip（codeload）现场生成，所以不要把大二进制或构建产物提交进仓库。
 - 自动收录的条目一律按**第三方·未审核**处理（客户端「第三方插件（未审核）」分区、商店页卡片带「未审核」角标），不会自动标 `reviewed`。
+- 应用内「插件市场」由服务端自动拉取并合并 `store/index.json` 与 `store/community.json`，带缓存与多源回退；终端用户不需要填写索引地址。
 - 想进普通列表、带「第三方·已审核」角标，仍然走下面的源码 PR。
 - 从索引移除：删掉 topic 或仓库；下次扫描后条目消失。
 
@@ -78,7 +81,9 @@
 
 同一套流程：fork → 改 `plugins/<id>/` → 索引里 `version` 抬版本 → PR 标题 `[插件更新] <名字>`。已审核插件跟着源码走：更新也是 PR，用户与审查者都能看到改了什么；只交 release 地址的插件更新后仍是未审核状态。
 
+自动收录的插件不需要发 PR 更新：把改动 push 到自己的仓库，下一次定时扫描会刷新 `store/community.json` 里的版本与描述；要转「已审核」再走上面的源码 PR。
+
 ## License
 
 - 宿主与官方插件：GPLv3（见 ElainaChat-mod 仓库）；
-- 第三方插件的授权以 `store/index.json` 各条目的 `license` / `usage` 字段为准。
+- 第三方插件的授权以 `store/index.json` / `store/community.json` 各条目的 `license` / `usage` 字段为准。
