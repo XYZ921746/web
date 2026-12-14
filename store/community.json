@@ -1,0 +1,6 @@
+{
+  "comment": "本文件由 scripts/scan-topic.mjs 扫描 GitHub topic:elainachat-mod 自动生成，手工改动会被覆盖。自动收录条目按未审核处理；人工确认后在 store/index.json 里补 reviewed 才会进入已审核列表。",
+  "generatedAt": "2026-12-15T00:00:00.000Z",
+  "source": "topic:elainachat-mod",
+  "plugins": []
+}

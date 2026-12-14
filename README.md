@@ -13,8 +13,22 @@
 | --- | --- |
 | `plugins/<id>/` | 插件源码：`manifest.json` + `index.js`（+ 样式 / 资源 / README.md） |
 | `store/index.json` | 商店索引：每个插件一条，人工字段 + 打包产物信息 |
+| `store/community.json` | 自动收录索引：由 `scripts/scan-topic.mjs` 扫描 GitHub topic 生成，未审核 |
 | `store/packages/` | 打包产物 `<id>-<版本>.zip`（zip 根目录直接是文件，不要再套一层目录） |
 | `store/models.json` | Live2D 模型索引（与插件索引平行，投稿走 `models/submit/` 页） |
+
+## 自动收录（打 topic，无需 PR）
+
+不想走 PR 的话，把插件放在自己的 GitHub 仓库里即可：
+
+1. 仓库**根目录**放 `manifest.json`（至少有 `id`、`name`、`version`、`entry`；`id` 只能用字母 / 数字 / `.` / `_` / `-`，最长 64 字符）；
+2. 仓库 **About → Topics** 加 `elainachat-mod`；
+3. 等定时扫描（`.github/workflows/community.yml`，每 6 小时一次）把仓库收进 `store/community.json`，应用内市场和商店页会自动显示。
+
+- 一个仓库只放一个插件，`manifest.json` 必须在仓库根目录；安装包由 GitHub 源码 zip（codeload）现场生成，所以不要把大二进制或构建产物提交进仓库。
+- 自动收录的条目一律按**第三方·未审核**处理（客户端「第三方插件（未审核）」分区、商店页卡片带「未审核」角标），不会自动标 `reviewed`。
+- 想进普通列表、带「第三方·已审核」角标，仍然走下面的源码 PR。
+- 从索引移除：删掉 topic 或仓库；下次扫描后条目消失。
 
 ## 插件投稿指南（fork + PR）
 
@@ -26,6 +40,7 @@
 | --- | --- | --- |
 | **PR 提交插件源码**（`plugins/<id>/`） | **第三方·已审核**（自动通过：代码进仓库就可见可审，合并即审核） | 普通列表，卡片带「第三方·已审核」绿色角标，无警告 |
 | **只提交 release 下载地址**（源码不进仓库） | **第三方·未审核** | 「第三方插件（未审核）」分区（默认收起），卡片「未审核」角标，分区顶部警告「未经审核，请谨慎下载使用」 |
+| **仓库打 `elainachat-mod` topic**（自动收录） | **第三方·未审核** | 同上；后续补源码 PR 才转已审核 |
 
 源码进仓库是对自己插件最有利的投稿方式：审核是自动的、上架进普通列表、更新也走 PR（用户看得见改了什么）。
 

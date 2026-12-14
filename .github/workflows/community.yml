@@ -1,0 +1,58 @@
+# 扫描 topic:elainachat-mod，把仓库根目录有 manifest.json 的插件收进
+# store/community.json（自动收录索引，未审核）。与人工维护的 store/index.json 分开：
+# 扫描失败或为空时不影响主索引；Pages 在 main 分支自动发布。
+name: community-index
+
+on:
+  schedule:
+    # 每 6 小时扫一次（错开整点，减少 GitHub 定时任务拥堵）
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: community-index
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 需要 rebase/push 到 main，保留完整历史避免浅克隆 rebase 失败
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Scan elainachat-mod topic
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/scan-topic.mjs
+
+      - name: Commit community index
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- store/community.json; then
+            echo "社区索引无变化"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add store/community.json
+          git commit -m "chore: update community index"
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin main; then
+              echo "已推送社区索引"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "第 $i 次推送失败，5 秒后重试"
+            sleep 5
+          done
+          echo "推送社区索引失败" >&2
+          exit 1

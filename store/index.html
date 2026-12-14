@@ -140,12 +140,12 @@
     </div>
   </section>
 
-  <!-- ── 扩展包列表：由 store/index.json 渲染 ────────────────────── -->
+  <!-- ── 扩展包列表：由 store/index.json + store/community.json 渲染 ────────────────────── -->
   <section class="section">
     <div class="wrap">
       <div class="section-head">
         <h2>可用扩展包</h2>
-        <p>列表来自 <a href="./index.json">index.json</a>，要增删插件改那份 JSON 即可，本页不用动。
+        <p>列表来自 <a href="./index.json">index.json</a>（人工维护）与 <a href="./community.json">community.json</a>（按 topic 自动收录），本页会自动合并两份索引。
           作者、用途（可否商用）、README 与演示视频同样是那条记录里的可选字段。</p>
       </div>
       <div class="catalog-toolbar" id="store-tools" hidden>
@@ -162,7 +162,7 @@
       </div>
       <p class="catalog-status" id="store-status" aria-live="polite"></p>
       <div class="grid" id="store-list" aria-busy="true">
-        <p class="loading">正在读取 index.json…</p>
+        <p class="loading">正在读取扩展包索引…</p>
       </div>
       <p class="catalog-empty" id="store-empty" hidden>没有找到匹配的扩展包，换个关键词或筛选条件试试。</p>
       <noscript><p class="notice">当前浏览器禁用了 JavaScript，无法自动列出插件。可直接到 <a href="https://github.com/XYZ921746/ElainaChat-mod/releases">Releases</a> 下载。</p></noscript>
@@ -293,11 +293,14 @@
       authors.map(function (a) { return a.name || ''; }).join(' ')
     ].join(' ');
 
+    var reviewTag = (p.thirdParty === true && p.reviewed !== true)
+      ? '<span class="tag tag--warn">未审核</span>' : '';
     return '<article class="card mod-card" data-catalog-card data-kind="'
       + (isResource ? 'resource' : 'interface') + '" data-search="' + esc(haystack) + '">'
       + '<div class="mod-head">'
       + '<h3 class="mod-name">' + esc(p.name) + '</h3>'
       + '<span class="' + tagCls + '">' + kind + '</span>'
+      + reviewTag
       + '</div>'
       + '<p class="mod-desc">' + esc(p.description) + '</p>'
       + (author ? '<p class="mod-dep">作者：' + author + '</p>' : '')
@@ -316,13 +319,25 @@
       + '</article>';
   }
 
-  fetch('index.json', { cache: 'no-cache' })
-    .then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+  function loadJSON(url) {
+    return fetch(url, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
       return r.json();
-    })
-    .then(function (data) {
-      var plugins = (data && data.plugins) || [];
+    });
+  }
+  // 自动收录索引是补充：不存在或读取失败时仍然展示人工索引。
+  var community = loadJSON('community.json').catch(function () { return null; });
+  Promise.all([loadJSON('index.json'), community])
+    .then(function (pair) {
+      var data = pair[0];
+      var plugins = (data && data.plugins) ? data.plugins.slice() : [];
+      var seen = {};
+      plugins.forEach(function (p) { if (p && p.id) seen[p.id] = true; });
+      ((pair[1] && pair[1].plugins) || []).forEach(function (p) {
+        if (!p || !p.id || seen[p.id]) return;
+        seen[p.id] = true;
+        plugins.push(p);
+      });
       if (!plugins.length) throw new Error('索引里没有插件');
       listEl.innerHTML = plugins.map(function (p) {
         return cardHtml(p, data.releases);
