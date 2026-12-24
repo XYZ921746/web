@@ -1,0 +1,164 @@
+/* 网瘾鱼：记忆页学习记录卡片与插件设置窗。类名只在插件自己的 DOM 上使用。 */
+.bili-learn-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+    align-content: start;
+    padding: 18px 26px 40px;
+    max-width: clamp(1120px, 92%, 1520px);
+    margin: 0 auto;
+}
+.bili-learn-card {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 16px 18px;
+    border: 1px solid rgba(120, 120, 130, .22);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .5);
+    color: inherit;
+}
+.bili-learn-head { display: flex; align-items: flex-start; gap: 10px; }
+.bili-learn-title {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+.bili-learn-time { flex: none; color: #8a8a92; font-size: 10.5px; }
+.bili-learn-summary {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    opacity: .82;
+}
+.bili-learn-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.bili-learn-tag {
+    padding: 2px 8px;
+    border: 1px solid rgba(120, 120, 130, .28);
+    border-radius: 999px;
+    font-size: 10px;
+    opacity: .8;
+}
+.bili-learn-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.bili-learn-source { font-size: 11px; color: #4f7cff; text-decoration: none; }
+.bili-learn-source:hover { text-decoration: underline; }
+.bili-learn-delete {
+    margin-left: auto;
+    padding: 2px 8px;
+    border: 1px solid rgba(120, 120, 130, .28);
+    border-radius: 999px;
+    background: transparent;
+    color: #8a8a92;
+    font-size: 10.5px;
+    cursor: pointer;
+}
+.bili-learn-delete:hover { border-color: rgba(220, 80, 80, .6); color: #c84a4a; }
+.bili-learn-empty { padding: 26px 6px; text-align: center; font-size: 12.5px; opacity: .7; }
+.bili-learn-toolbar,
+.bili-learn-status {
+    max-width: clamp(1120px, 92%, 1520px);
+    margin: 0 auto;
+    padding-left: 40px;
+    padding-right: 40px;
+    box-sizing: border-box;
+}
+.bili-learn-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 18px; }
+.bili-learn-toolbar .bili-btn { flex: none; }
+.bili-learn-status { margin: 0 auto; font-size: 11px; opacity: .7; min-height: 16px; }
+
+html.rd .bili-learn-list {
+    max-width: clamp(1120px, 92%, 1520px);
+    margin: 0 auto;
+    padding: 26px 40px 50px;
+}
+html.rd .bili-learn-card {
+    border-color: var(--rd-border);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-1);
+}
+html.rd .bili-learn-title { color: var(--rd-text); font-family: var(--rd-font-display); }
+html.rd .bili-learn-time { color: var(--rd-text-3); }
+html.rd .bili-learn-summary { color: var(--rd-text-2); }
+html.rd .bili-learn-tag { border-color: var(--rd-border); background: var(--rd-surface-2); color: var(--rd-text-3); }
+html.rd .bili-learn-source { color: var(--rd-accent); }
+html.rd .bili-learn-delete { border-color: var(--rd-border); color: var(--rd-text-3); }
+html.rd .bili-learn-delete:hover {
+    border-color: var(--rd-danger-border, var(--rd-border));
+    color: var(--rd-danger, var(--rd-text));
+}
+@media (max-width: 980px) {
+    .bili-learn-list {
+        grid-template-columns: 1fr;
+        padding: 14px calc(16px + var(--safe-right)) calc(30px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    }
+    html.rd .bili-learn-list { padding-left: calc(16px + var(--safe-left)); padding-right: calc(16px + var(--safe-right)); }
+    .bili-learn-toolbar,
+    .bili-learn-status {
+        padding-left: calc(16px + var(--safe-left));
+        padding-right: calc(16px + var(--safe-right));
+    }
+}
+
+/* 插件设置窗（宿主 modSettingsBody 内的独立 pane） */
+.bili-set { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 24px; }
+.bili-set-head { display: flex; align-items: center; gap: 10px; }
+.bili-set-title { font-size: 15px; font-weight: 700; }
+.bili-set-note { font-size: 11.5px; line-height: 1.7; opacity: .72; }
+.bili-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bili-set-label { font-size: 12.5px; font-weight: 600; }
+.bili-set-sub { font-size: 11px; opacity: .66; line-height: 1.6; }
+.bili-set-field { display: flex; flex-direction: column; gap: 6px; }
+.bili-set-input, .bili-set-select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid rgba(120, 120, 130, .3);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .55);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+}
+.bili-set-select { width: auto; }
+.bili-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid rgba(120, 120, 130, .32);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .55);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.bili-btn:hover { border-color: rgba(120, 120, 130, .55); }
+.bili-btn:disabled { opacity: .55; cursor: default; }
+.bili-btn.is-primary { border-color: rgba(79, 124, 255, .55); color: #3f66d8; }
+.bili-set-status { font-size: 11px; opacity: .7; min-height: 16px; }
+.bili-set-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
+.bili-set-warn {
+    padding: 10px 12px;
+    border: 1px solid rgba(214, 150, 60, .45);
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 1.7;
+    opacity: .9;
+}
+html.rd .bili-set-input,
+html.rd .bili-set-select,
+html.rd .bili-btn {
+    border-color: var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--rd-text);
+}
+html.rd .bili-btn.is-primary { border-color: var(--rd-accent); color: var(--rd-accent); }
+html.rd .bili-set-warn {
+    border-color: var(--rd-warn-border, rgba(214, 150, 60, .45));
+    background: var(--rd-surface-2);
+    color: var(--rd-text-2);
+}
