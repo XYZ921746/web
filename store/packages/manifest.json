@@ -1,54 +1,62 @@
 {
   "comment": "由 scripts/pack-assets.mjs 生成。上传到 GitHub Releases 后，把下载链接填到下面。",
-  "generatedAt": "2026-10-22T17:46:58.456Z",
+  "generatedAt": "2026-12-30T03:39:04.924Z",
   "assets": [
     {
       "kind": "mod",
-      "id": "birthday",
-      "version": "1.1.0",
-      "file": "birthday-1.1.0.zip",
-      "sizeBytes": 28631,
-      "downloadUrl": ""
-    },
-    {
-      "kind": "mod",
-      "id": "elaina-avatar",
-      "version": "1.0.0",
-      "file": "elaina-avatar-1.0.0.zip",
-      "sizeBytes": 10644085,
-      "downloadUrl": ""
-    },
-    {
-      "kind": "mod",
       "id": "galgame",
-      "version": "1.6.0",
-      "file": "galgame-1.6.0.zip",
-      "sizeBytes": 75333,
-      "downloadUrl": ""
-    },
-    {
-      "kind": "mod",
-      "id": "live2d-models",
-      "version": "1.0.0",
-      "file": "live2d-models-1.0.0.zip",
-      "sizeBytes": 240336,
-      "downloadUrl": ""
+      "version": "1.7.0",
+      "file": "galgame-1.7.0.zip",
+      "sizeBytes": 63140,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/galgame-1.7.0.zip"
     },
     {
       "kind": "mod",
       "id": "pet",
-      "version": "1.0.0",
-      "file": "pet-1.0.0.zip",
-      "sizeBytes": 12386,
-      "downloadUrl": ""
+      "version": "1.4.0",
+      "file": "pet-1.4.0.zip",
+      "sizeBytes": 39719,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/pet-1.4.0.zip"
+    },
+    {
+      "kind": "mod",
+      "id": "live2d-models",
+      "version": "1.1.0",
+      "file": "live2d-models-1.1.0.zip",
+      "sizeBytes": 237923,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/live2d-models-1.1.0.zip"
+    },
+    {
+      "kind": "mod",
+      "id": "elaina-avatar",
+      "version": "1.1.0",
+      "file": "elaina-avatar-1.1.0.zip",
+      "sizeBytes": 10643058,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/elaina-avatar-1.1.0.zip"
     },
     {
       "kind": "mod",
       "id": "scene-backgrounds",
-      "version": "1.0.0",
-      "file": "scene-backgrounds-1.0.0.zip",
-      "sizeBytes": 7586244,
-      "downloadUrl": ""
+      "version": "1.1.0",
+      "file": "scene-backgrounds-1.1.0.zip",
+      "sizeBytes": 7585447,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/scene-backgrounds-1.1.0.zip"
+    },
+    {
+      "kind": "mod",
+      "id": "birthday",
+      "version": "1.2.0",
+      "file": "birthday-1.2.0.zip",
+      "sizeBytes": 27059,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/birthday-1.2.0.zip"
+    },
+    {
+      "kind": "mod",
+      "id": "bili-learning",
+      "version": "1.1.0",
+      "file": "bili-learning-1.1.0.zip",
+      "sizeBytes": 21584,
+      "downloadUrl": "https://xyz921746.github.io/web/store/packages/bili-learning-1.1.0.zip"
     }
   ]
 }

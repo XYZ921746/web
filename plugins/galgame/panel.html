@@ -4,7 +4,6 @@
         背景由剧情场景或自定义背景决定。这里的改动<strong>保存即生效</strong>，不用刷新页面。
     </p>
 
-    <!-- ① 角色呈现 -->
     <section class="gs-sec">
         <div class="gs-sec-head">
             <span class="gs-sec-title">① 角色呈现</span>
@@ -31,14 +30,16 @@
         <p id="gsModeHint" class="gs-hint"></p>
     </section>
 
-    <!-- ② Live2D 模型 -->
     <section class="gs-sec" id="gsSecLive2D">
         <div class="gs-sec-head">
             <span class="gs-sec-title">② Live2D 模型</span>
             <button type="button" id="gsManageModels" class="gs-link" title="打开「Live2D 引擎与模型」的设置（上传 / 重命名 / 删除）">📦 管理模型</button>
         </div>
         <div id="gsModelList" class="gs-models"></div>
-        <div id="gsModelEmpty" class="gs-empty hidden">还没有模型。先在「Live2D 引擎与模型」里上传一个（.zip，Cubism 3/4）。</div>
+        <div id="gsModelEmpty" class="gs-empty hidden">
+            <div>还没有模型。模型上传、重命名与删除都在「设置 → 插件 → Live2D 引擎与模型」的设置窗里（.zip，Cubism 3/4）。</div>
+            <div class="gs-empty-actions"><button type="button" id="gsEmptyManageModels" class="btn-secondary gs-mini">打开模型管理</button></div>
+        </div>
         <label class="gs-row">
             <span class="gs-row-label">鼠标跟随</span>
             <input type="checkbox" id="gsMouseFollow" class="gs-switch">
@@ -56,7 +57,6 @@
         </div>
     </section>
 
-    <!-- ③ 背景 -->
     <section class="gs-sec">
         <div class="gs-sec-head">
             <span class="gs-sec-title">③ 舞台背景</span>
@@ -71,10 +71,9 @@
             <div class="gs-sub">或从「场景背景图」里挑一张</div>
             <div id="gsBgScenes" class="gs-scene-grid"></div>
         </div>
-        <p class="gs-hint">不设置时，用剧情界面当前的场景背景；剧情界面没开就用纯色。</p>
+        <p class="gs-hint">不设置时使用默认渐变背景（深蓝）。</p>
     </section>
 
-    <!-- ④ 对话框 -->
     <section class="gs-sec">
         <div class="gs-sec-head">
             <span class="gs-sec-title">④ 对话框</span>
@@ -87,7 +86,6 @@
         </label>
     </section>
 
-    <!-- ⑤ 测试 -->
     <section class="gs-sec">
         <div class="gs-sec-head">
             <span class="gs-sec-title">⑤ 试一下</span>

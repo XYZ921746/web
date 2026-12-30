@@ -2,11 +2,8 @@
 // 抓屏走 PowerShell（System.Drawing CopyFromScreen，Windows 自带，无第三方依赖），
 // 缩到长边 1280 内存 JPEG（质量 55）再回 base64，控制进对话的体积。
 // 只暴露一个 POST /api/pet/screenshot；不落盘、不发网络，图片只随对话发给用户自己配的 AI 供应商。
-
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-
-const run = promisify(execFile);
+//
+// 入口契约：只导出 register(ctx)，不能 import 任何模块；执行命令必须先在 manifest 里声明 exec 能力。
 
 /** 抓屏命令（PowerShell，UTF-16LE base64 编码后用 -EncodedCommand 执行，绕开引号转义地狱） */
 const PS_SCRIPT = [
@@ -38,10 +35,10 @@ export function register(ctx) {
 
     async function captureScreen() {
         // -EncodedCommand 吃 UTF-16LE 的 base64，绕开 PowerShell 引号/编码坑
-        const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
-        const { stdout } = await run('powershell.exe',
+        const encoded = ctx.base64.encodeUtf16LE(PS_SCRIPT);
+        const { stdout } = await ctx.exec('powershell.exe',
             ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-            { timeout: 15000, windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+            { timeoutMs: 15000 });
         const b64 = String(stdout || '').trim();
         if (!b64) throw new Error('截屏输出为空');
         return 'data:image/jpeg;base64,' + b64;
@@ -53,11 +50,10 @@ export function register(ctx) {
                 inflight = captureScreen().finally(() => { inflight = null; });
             }
             const image = await inflight;
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: true, image }));
+            ctx.json(res, 200, { ok: true, image });
         } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, message: String((err && err.message) || err) }));
+            const detail = String((err && err.message) || err || 'PowerShell 执行异常').trim();
+            ctx.json(res, 500, { ok: false, message: '服务端抓屏失败（需 Windows PowerShell）：' + detail });
         }
     });
 

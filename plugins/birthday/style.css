@@ -1,39 +1,8 @@
-/* ============================================================================
- * 「星屑之日」—— 10 月 17 日生日隐藏模式（插件样式）
- *
- * ── 这个文件是什么 ───────────────────────────────────────────────────────
- *   生日彩蛋 / 生日面板 / 聊天区装饰 / 告别彩蛋 的样式。它们与"当前是哪套主题"
- *   **无关** —— 只由"今天是不是 10 月 17 日"决定，所以在任何主题下都是同一个样子。
- *   （主题变量「星屑之日」不在这里：它由 index.js 的 `host.theme({vars})` 注册，
- *     见那个文件顶部的说明。）
- *
- * ── 随插件启用/停用 ──────────────────────────────────────────────────────
- *   本文件由 manifest.styles 声明，停用时**真的失效**（不是藏起来）——
- *   所以 `#mainContent { position: relative }` 这类"为装饰层准备"的规则
- *   只在插件开着时生效，不开插件时聊天区一个像素都不受影响。
- *
- * ── 配色 ─────────────────────────────────────────────────────────────────
- *   灰紫 / 夜空蓝 / 暖金 / 奶油白。彩蛋与生日面板在**任何**主题下都该是同一个
- *   样子，所以这几个色在这里写死（不依赖 --pixso-*）；生日面板里用到主题变量的
- *   部分（--pixso-cream / --pixso-brown）随主题走。
- * ========================================================================== */
+/* 「星屑之日」—— 10 月 17 日生日隐藏模式的样式：生日彩蛋 / 生日面板 / 聊天区装饰 / 告别彩蛋。
+   与当前主题无关（只由日期决定）；配色写死（不依赖 --pixso-*），由 manifest.styles 声明、停用即失效。 */
 
-/* ============================================================================
- *  一、聊天区装饰层（生日元素背景 + 飘落粒子）
- *
- *  ── 为什么在 #mainContent 里，而不是铺满整页 ────────────────────────────
- *   第一版把 canvas 挂在 document.body、z-index:0，而 `#appShell` 是 z-index:1
- *   且带**不透明**背景（var(--pixso-surface)）—— 星屑被整个盖住，桌面端只在
- *   appShell 四周那 24px 外边距里露一点。用户反馈"浅色模式下星星不明显"，
- *   根因其实是**它压根没露出来**。
- *   现在整层放进聊天区内部：天然压在聊天区背景之上、消息之下，且只在聊天区可见。
- *
- *  ── 层级（容易错，写清楚）──────────────────────────────────────────────
- *   #mainContent 原本没有 position，这里给它 relative 作为锚点。
- *   装饰层 z-index:0，聊天区内容块被抬到 1 —— **必须显式抬**：
- *   定位元素（z-index:0）会画在**非定位**的 flex 子项之上，
- *   不抬的话花纹会盖住消息文字（这类"背景盖住内容"很难一眼看出原因）。
- * ========================================================================== */
+/* 聊天区装饰层（生日元素背景 + 飘落粒子）：整层放进 #mainContent 内部（appShell 不透明且 z-index:1，铺满整页会被盖住），
+   天然压在聊天区背景之上、消息之下；装饰层 z-index:0、内容块显式抬到 1（定位元素会画在非定位 flex 子项之上）。 */
 
 /* 锚点：装饰层要绝对定位在聊天区里 */
 #mainContent { position: relative; }
@@ -54,16 +23,7 @@
     overflow: hidden;
 }
 
-/* 生日元素花纹（静态、不逐帧重绘）。
- *
- * 为什么用 CSS 渐变画而不是塞图片：项目对"零外部依赖"有明确要求
- *    （字体都做了非阻塞回落），加图片等于多一个要分发的二进制资源。
- *    这里用几组渐变拼出"星屑 + 圆点"的疏密花纹，纯 CSS、也不占网络。
- *
- * 图案（都是生日意象，且**不能用 emoji** —— emoji 做背景会随系统字体
- *    变形、低 DPI 下糊）：星屑点阵（四角星靠 SVG data-URI 画）+ 暖金圆点
- *    （蛋糕蜡烛的光点感）+ 一抹顶部暖金霞光（烛光氛围）。
- */
+/* 生日元素花纹（静态、不逐帧重绘）：用 CSS 渐变而非图片；四角星靠 SVG data-URI + 暖金圆点渐变 + 顶部暖金霞光。 */
 .birthday-chat-decor::before {
     content: '';
     position: absolute;
@@ -97,10 +57,7 @@
     display: block;
 }
 
-/* ---- 深色模式：换一套花纹 SVG ----
- *  花纹的取色写在 SVG data-URI 里（fill 是写死的十六进制）—— CSS 变量进不去
- *  data-URI，所以深色下要**换一套** SVG。深色用近白 + 亮金，与粒子同一口径。
- */
+/* 深色模式：换一套花纹 SVG —— fill 写死在 data-URI 里，CSS 变量进不去；深色用近白 + 亮金，与粒子同一口径。 */
 html[data-theme="dark"] .birthday-chat-decor::before {
     background-image:
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 14c0 8-2 10-10 10 8 0 10 2 10 10 0-8 2-10 10-10-8 0-10-2-10-10z' fill='%23e2dcf0' fill-opacity='0.30'/%3E%3Cpath d='M88 68c0 6-1.5 7.5-7.5 7.5 6 0 7.5 1.5 7.5 7.5 0-6 1.5-7.5 7.5-7.5-6 0-7.5-1.5-7.5-7.5z' fill='%23e8c476' fill-opacity='0.38'/%3E%3Ccircle cx='62' cy='26' r='2.4' fill='%23e8c476' fill-opacity='0.30'/%3E%3Ccircle cx='20' cy='92' r='2' fill='%23e2dcf0' fill-opacity='0.24'/%3E%3C/svg%3E"),
@@ -113,24 +70,13 @@ html[data-theme="dark"] .birthday-chat-decor::after {
         radial-gradient(ellipse 60% 34% at 12% 104%, rgba(109, 106, 168, .20), transparent 72%);
 }
 
-/* ============================================================================
- *  二、开场彩蛋
- *
- *  流程：屏幕暗下 → 星屑飘落 → 蛋糕/扫帚图标浮现 → 伊蕾娜 + 台词 → 选项。
- *  每一步由 JS 按时间加一个 class（is-dusting / is-icons / is-character /
- *  is-choices），动画全部交给 CSS —— 时间轴只有一处（JS 的 eggLater），
- *  "长什么样"只有一处（这里）。
- * ========================================================================== */
+/* 开场彩蛋：屏幕暗下 → 星屑 → 图标浮现 → 伊蕾娜与台词 → 选项；JS 只按时间加 class，动画全在 CSS。 */
 
 .birthday-egg {
     position: fixed;
     inset: 0;
-    /* 取 100060：跨零点看门狗会在**应用已经开着**时把彩蛋演出来，而那一刻
-     *   用户可能正开着设置/成就/插件设置弹窗（100001~100010）。若彩蛋排在
-     *   它们之下，用户只会看到界面闪一下、以为坏了。
-     *   层级阶梯：100001 普通弹窗 / 100010 插件设置 / 100050 拖拽中卡片 → 100060 彩蛋。
-     *   （首次运行的公告是 #announcementOverlay 的 1200，本来就低于它 —— 顺带由
-     *     app 的"公告推迟到彩蛋之后"避免两个弹层打架，见 index.js 的 app-ready 处理。） */
+    /* 取 100060：跨零点看门狗会在应用开着时演出彩蛋，那一刻用户可能开着设置/成就/插件设置弹窗；
+       首次公告 1200 本来就低，由 app 的"公告推迟到彩蛋之后"避免打架（见 index.js 的 app-ready 处理）。 */
     z-index: 100060;
     display: flex;
     flex-direction: column;
@@ -149,7 +95,7 @@ html[data-theme="dark"] .birthday-chat-decor::after {
 
 @keyframes bd-egg-fade { to { opacity: 1; } }
 
-/* ② 星屑飘落：彩蛋自己的星屑层（彩蛋是**全屏不透明**的，背后那个 canvas 此时看不见） */
+/* ② 星屑飘落：彩蛋自己的星屑层（彩蛋是全屏不透明的，背后那个 canvas 此时看不见） */
 .birthday-egg::before,
 .birthday-egg::after {
     content: '';
@@ -275,9 +221,7 @@ html[data-theme="dark"] .birthday-chat-decor::after {
 }
 .bd-egg-reply[hidden] { display: none; }
 
-/* ============================================================================
- *  三、生日面板（点右上角蛋糕按钮打开）
- * ========================================================================== */
+/* 生日面板（点右上角蛋糕按钮打开） */
 
 .bd-panel { background: var(--pixso-cream); }
 
@@ -329,13 +273,7 @@ html[data-theme="dark"] .birthday-chat-decor::after {
 .bd-panel-btn:hover { transform: translateY(-1px); }
 .bd-panel-btn-main { border-color: transparent; background: linear-gradient(135deg, #6d6aa8, #4f4d85); color: #fff; }
 
-/* ============================================================================
- *  三·五、故事引导 + 情景演绎入场
- *         （生日面板 →「与伊蕾娜一起过生日」）
- *
- * 骨架复用生日面板：同样的 .bd-panel-head / .bd-panel-body / .bd-panel-btn，
- *    所以这里只写"故事引导特有的那几块"（立绘、正文、好感度条）。
- * ========================================================================== */
+/* 故事引导 + 情景演绎入场：骨架复用生日面板（.bd-panel-head / body / btn），这里只写故事特有的块（立绘、正文、好感度条）。 */
 
 .bd-story-body { text-align: center; }
 
@@ -393,15 +331,12 @@ html[data-theme="dark"] .birthday-chat-decor::after {
     margin-top: 18px;
 }
 
-/* ============================================================================
- *  四、结束彩蛋（23:59 告别）
- * ========================================================================== */
+/* 结束彩蛋（23:59 告别） */
 
 .birthday-farewell {
     position: fixed;
     inset: 0;
-    /* 同 .birthday-egg：必须高过 .modal-overlay 的 100001，否则 23:59 时若
-       正开着设置/成就面板，告别就被盖住了。比彩蛋低一档（两者不会同时出现）。 */
+    /* 同 .birthday-egg：必须高过 .modal-overlay 的 100001，否则 23:59 时正开着设置/成就面板，告别会被盖住；比彩蛋低一档。 */
     z-index: 100055;
     display: flex;
     align-items: center;
@@ -425,14 +360,7 @@ html[data-theme="dark"] .birthday-chat-decor::after {
 .bd-farewell-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .bd-farewell-actions .bd-panel-btn { background: rgba(251, 247, 239, .08); border-color: rgba(232, 196, 118, .45); color: #fbf7ef; }
 
-/* ============================================================================
- *  五、深色模式
- *
- * 彩蛋与告别层本来就是深色（夜空），**不需要**深色覆盖 —— 它们在任何模式下
- *    都是同一个样子。需要处理的只有**生日面板**（它用主题变量，浅色底
- *    rgba(255,255,255,.7) 在深色下会变成一块块白）。
- * ========================================================================== */
-
+/* 深色模式：彩蛋与告别层本来就是深色（夜空），无需覆盖；只有生日面板用主题变量，需要处理 */
 html[data-theme="dark"] .bd-panel-btn {
     background: rgba(255, 255, 255, .08);
     border-color: rgba(255, 255, 255, .16);
@@ -448,9 +376,88 @@ html[data-theme="dark"] .bd-panel-meta {
     border-color: rgba(232, 196, 118, .26);
 }
 
-/* ============================================================================
- *  六、移动端
- * ========================================================================== */
+/* 齿轮设置窗（settings.modal）：用宿主主题变量而非 Tailwind 工具类，跟随用户当前主题与深色模式 */
+
+.bd-set { display: flex; flex-direction: column; gap: 18px; }
+.bd-set-sec { display: flex; flex-direction: column; gap: 8px; }
+.bd-set-h { font-size: 13px; font-weight: 700; color: var(--pixso-brown); }
+.bd-set-card {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--pixso-line);
+    background: var(--pixso-panel);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.bd-set-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--pixso-brown-soft);
+}
+.bd-set-row b { color: var(--pixso-brown); font-weight: 600; }
+.bd-set-note {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--pixso-brown-soft);
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(184, 147, 74, .10);
+}
+.bd-set-opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--pixso-line);
+    background: var(--pixso-panel);
+    cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.bd-set-opt:hover { border-color: var(--pixso-green); }
+.bd-set-opt:has(input:checked) {
+    border-color: var(--pixso-green);
+    box-shadow: inset 0 0 0 1px var(--pixso-green);
+}
+.bd-set-opt input[type="radio"] {
+    margin: 3px 0 0;
+    accent-color: var(--pixso-green);
+    flex-shrink: 0;
+}
+.bd-set-opt-body { display: flex; flex-direction: column; gap: 4px; }
+.bd-set-opt-body b { font-size: 13px; font-weight: 600; color: var(--pixso-brown); }
+.bd-set-opt-body small { font-size: 12px; line-height: 1.6; color: var(--pixso-brown-soft); }
+.bd-set-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.bd-set-btn {
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    border: 1px solid var(--pixso-line);
+    background: var(--pixso-panel);
+    color: var(--pixso-brown);
+    transition: transform .15s ease, border-color .15s ease;
+}
+.bd-set-btn:hover { transform: translateY(-1px); border-color: var(--pixso-green); }
+.bd-set-btn-main {
+    border-color: transparent;
+    background: linear-gradient(135deg, #6d6aa8, #4f4d85);
+    color: #fff;
+}
+.bd-set-btn-main:hover { border-color: transparent; }
+.bd-set-tip { margin: 2px 0 0; font-size: 12px; line-height: 1.7; color: var(--pixso-brown-soft); }
+
+html[data-theme="dark"] .bd-set-btn-main {
+    background: linear-gradient(135deg, #7d7ac0, #5c59a0);
+    border-color: transparent;
+    color: #fff;
+}
+
+/* 移动端 */
 
 @media (max-width: 860px) {
     .bd-egg-icon { font-size: 36px; }

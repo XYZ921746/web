@@ -1,66 +1,63 @@
-/* ============================================================================
- * Live2D 引擎与模型 —— 模型管理界面
- *
- * 这个面板原先住在「Live2D 视频通话」里（叫「已上传模型 / 上传新模型」）。
- * 2026-10 按用户要求搬到资源包这边：**谁拥有资产，谁负责管理**。
- *   · 资源包（本文件所在）：上传 / 重命名 / 删除 / 看引擎状态
- *   · 视频通话（live2d）：只选「用哪个」，以及通话时的表现
- * 好处：卸载视频通话不会把模型一起带走；想换模型不必进视频通话。
- * ========================================================================== */
+// Live2D 引擎与模型 —— 模型管理界面：上传 / 重命名 / 删除 / 排序 / 引擎状态都在资源包自己的设置窗里完成。
+// 消费方（如 Galgame 界面）只负责选用模型；停用或卸载某个消费方不会把模型资源与这个管理入口带走。
+/** 本插件跨脚本的私有桥；不挂 window.__，避免 D4 私有全局名。
+ *  用 var 允许脚本失败重试时重复注入而不触发 const 重复声明。 */
+var Live2dModelsBridge = Live2dModelsBridge || {};
+
 (function () {
     'use strict';
 
-    /** 最近一次拉到的模型列表（重命名要用） */
+    /** 最近一次成功拉到的模型列表 */
     let modelList = [];
+    /** 宿主顶层键里的排序只做一次性兼容读取；分区已有 order 时完全不再碰宿主键。 */
+    let legacyOrderRead = false;
 
-    /**
-     * 用户拖出来的顺序（纯界面偏好）。
-     *
-     * 为什么存这里、而不是服务端：顺序**不影响模型本身**，只决定列表怎么排。
-     *   放 Store 是为了跨设备一致（与插件页的顺序同一个道理）。
-     * 键名必须也加进 store.js 的 DATA_KEYS，否则会被**静默丢弃**
-     *   （setItem 只对白名单里的键入队推送，其余只写内存缓存 —— 刷新就没了）。
-     * 声明放在文件顶部：下面 `sortBySavedOrder` 会在首次渲染时就被调用，
-     *   而 const 没有提升 —— 放后面虽然"运行时刚好已执行"，但那是巧合，不是保证。
-     */
-    const ORDER_KEY = 'elaina_live2d_model_order';
-
-    /**
-     * 服务端返回的可能不是 JSON（例如服务还是旧版本时接口落到静态处理器，
-     * 返回纯文本 "Not found"）。直接 res.json() 会抛
-     * "Unexpected token 'N'..."，用户完全看不懂，所以统一兜一层。
-     */
+    // 服务端可能返回非 JSON（未挂载接口时落到静态处理器返回 HTML/纯文本），统一转成带可读 message 的对象。
     async function readJsonSafe(res) {
         const text = await res.text();
-        try { return JSON.parse(text); } catch { /* 非 JSON */ }
+        try {
+            const json = JSON.parse(text);
+            if (json && typeof json === 'object') {
+                if (!res.ok && json.ok !== false) {
+                    return Object.assign({}, json, { ok: false, message: json.message || ('HTTP ' + res.status) });
+                }
+                return json;
+            }
+            return { ok: false, message: '接口返回了非预期的 JSON 结构（HTTP ' + res.status + '）' };
+        } catch (e) { /* 非 JSON，走下面的状态说明 */ }
+        if (res.status === 404) {
+            return {
+                ok: false,
+                message: '接口不可用（HTTP 404）：请确认本插件开关已开启；如果刚开启开关，请重启一次应用让服务端装载接口',
+            };
+        }
         return {
             ok: false,
-            message: res.status === 404
-                ? '服务端没有这个接口（HTTP 404）。多半是 serve.mjs 改了但服务没重启 —— 到 cmd 窗口按 Ctrl+C，再重新双击「启动.bat」。'
-                : '服务端返回了非预期的内容（HTTP ' + res.status + '）：' + text.slice(0, 80),
+            message: '接口返回了非 JSON 内容（HTTP ' + res.status + (res.statusText ? ' ' + res.statusText : '')
+                + '）：' + text.slice(0, 80),
         };
     }
 
-    /** 把模型列表填进下拉框 */
-        /**
-     * 拉模型列表并渲染成卡片。
-     *
-     * 为什么用卡片而不是下拉框：下拉框只能"选一个名字"，
-     *   而模型是有实体的东西 —— 有缩略图、有表情/动作数量、有体积。
-     *   卡片能一眼看出"哪个是我要的那个"，与插件页的观感也统一。
-     */
-    async function refreshList(host) {
-        const box = document.getElementById('l2dmModelCards');
+    // 拉模型列表并渲染成卡片：失败时保留旧数据引用，只把错误显示在当前面板内。
+    async function refreshList(box, host, api) {
         if (!box) return;
         try {
             const res = await fetch('/api/live2d/models', { cache: 'no-store' });
             const json = await readJsonSafe(res);
-            modelList = json.models || [];
-            renderModelCards(box, host);
+            if (!res.ok || !json || json.ok === false || !Array.isArray(json.models)) {
+                const msg = (json && json.message) || ('HTTP ' + res.status);
+                box.innerHTML = '<div class="text-[11px] text-red-500 py-3">模型列表读取失败：'
+                    + esc(msg) + '</div>';
+                if (host && typeof host.warn === 'function') host.warn('模型列表读取失败：' + msg);
+                return;
+            }
+            modelList = json.models;
+            renderModelCards(box, host, api);
         } catch (e) {
+            const msg = String((e && e.message) || e);
             box.innerHTML = '<div class="text-[11px] text-red-500 py-3">模型列表读取失败：'
-                + String((e && e.message) || e) + '</div>';
-            if (host) host.warn('模型列表读取失败', e);
+                + esc(msg) + '</div>';
+            if (host && typeof host.warn === 'function') host.warn('模型列表读取失败', e);
         }
     }
 
@@ -72,11 +69,7 @@
         return (n / 1024 / 1024).toFixed(1) + ' MB';
     }
 
-    /** 把模型渲染成卡片（与插件页同一套视觉）。
-     * 这里是**资源管理**界面：上传/改名/删除/看体积。不显示"正在使用"——
-     *    "当前用哪个"是消费方（视频通话）的状态，选择入口在它那边（2×2 图片区），
-     *    这边再标一个只会让两边可能不一致。 */
-    function renderModelCards(box, host) {
+    function renderModelCards(box, host, api) {
         if (!modelList.length) {
             box.innerHTML = '<div class="text-[11px] text-indigo-400 py-6 text-center">'
                 + '还没有模型。用下面的「上传新模型」装一个（<code>.zip</code>，含 <code>.model3.json</code>）。'
@@ -84,35 +77,27 @@
             return;
         }
 
-        // 按用户拖出来的顺序排（没存过就保持服务端原序）
-        const ordered = sortBySavedOrder(modelList);
+        const ordered = sortBySavedOrder(modelList, host);
 
         box.innerHTML = ordered.map((m) => {
-            const name = esc(m.name);
-            // 缩略图 URL：服务端给的是**相对模型根目录**的路径（如 icon.png），
-            // 这里拼成完整地址。走 assetUrl —— 它按真实安装目录算，
-            // 不写死 /mods/live2d-models/（目录名可能被用户改过）。
-            const icon = (m.icon && window.ElainaLive2DModels
-                && typeof window.ElainaLive2DModels.assetUrl === 'function')
-                ? window.ElainaLive2DModels.assetUrl(m.name, m.icon, m.bundled)
+            const rawName = String(m.name || '');
+            const name = esc(rawName);
+            const icon = (m.icon && api && typeof api.assetUrl === 'function')
+                ? api.assetUrl(m.name, m.icon, m.bundled)
                 : '';
-            const initial = esc(String(m.name || '?').slice(0, 1));
-            // 缩略图：拿不到图就显示名字首字作为占位，不留白框。
-            // onerror 也回落到占位 —— 贴图可能是 .2048（Cubism 纹理，浏览器认不出），
-            // 那种情况下 <img> 会失败，不能留一个破图。
+            const initial = esc(rawName.slice(0, 1) || '?');
+            // 首字占位常驻底层，图片正常时盖住它，加载失败移除 img 即露出占位，不需要在属性里拼 HTML。
             const fallback = '<div class="w-full h-full flex items-center justify-center text-lg text-indigo-300">'
                 + initial + '</div>';
             const thumb = icon
-                ? '<img src="' + icon + '" alt="" class="w-full h-full object-cover" loading="lazy"'
-                    + ' onerror="this.onerror=null;this.parentNode.innerHTML=this.dataset.fb;"'
-                    + ' data-fb="' + fallback.replace(/"/g, '&quot;') + '">'
+                ? '<div class="relative w-full h-full">' + fallback
+                    + '<img src="' + esc(icon) + '" alt="" class="l2dm-thumb-img absolute inset-0 w-full h-full object-cover" loading="lazy">'
+                    + '</div>'
                 : fallback;
 
             return '<div class="mod-card" data-model-name="' + name + '">'
-                // 拖拽手柄（三条竖线，与插件页一致）
                 + '<button type="button" class="mod-grip" title="按住拖动可调整顺序" aria-label="拖动排序">'
                   + '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>'
-                // 缩略图
                 + '<div class="flex-none w-14 h-14 rounded-xl overflow-hidden bg-white/60 flex items-center justify-center">' + thumb + '</div>'
                 + '<div class="min-w-0 flex-1">'
                   + '<span class="text-xs font-semibold text-indigo-800">' + name + '</span>'
@@ -130,60 +115,139 @@
                     + '<button type="button" class="mod-act mod-act-danger mod-l2dm-del" data-name="' + name + '" title="删除这个模型（整个文件夹）">'
                       + '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0l1 13h8l1-13"/></svg></button>'
                   + '</div>'
+                  + '<div class="l2dm-rename-box hidden mt-2 space-y-1.5">'
+                    + '<input type="text" class="l2dm-rename-input modal-input text-xs w-full" maxlength="60">'
+                    + '<div class="flex items-center gap-2">'
+                      + '<button type="button" class="l2dm-rename-ok text-[11px] px-2 py-0.5 rounded bg-indigo-500 text-white">确定</button>'
+                      + '<button type="button" class="l2dm-rename-cancel text-[11px] px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">取消</button>'
+                    + '</div>'
+                    + '<div class="l2dm-rename-err hidden text-[11px] text-red-500"></div>'
+                  + '</div>'
                 + '</div>'
                 + '</div>';
         }).join('');
 
-        // ---- 拖拽排序：复用宿主实现（与插件页同一套手感）----
-        // 只改**显示顺序**；模型目录本身不动（顺序纯属界面偏好）。
+        // 缩略图加载失败（例如贴图后缀是浏览器不认的 .2048）时移除图片，露出下层首字占位。
+        box.querySelectorAll('.l2dm-thumb-img').forEach((img) => {
+            img.addEventListener('error', () => { img.remove(); });
+            if (img.complete && img.naturalWidth === 0) img.remove();
+        });
+
+        // 宿主拖拽内核默认从 .mod-card 的 data-model-name 读取 id，onDone 第一个参数就是落点后按 DOM 顺序排列的模型名数组。
         if (typeof host.dragSort === 'function') {
             host.dragSort(box, (ids) => {
+                const order = Array.isArray(ids)
+                    ? ids.filter((n) => typeof n === 'string' && n)
+                    : [];
                 try {
-                    Store.setItem(ORDER_KEY, JSON.stringify(ids));
-                    if (Store && typeof Store._flush === 'function') Store._flush();
-                } catch (e) { /* 存不下只影响下次打开的顺序，不影响本次 */ }
+                    host.storage.set('order', order);
+                } catch (e) {
+                    if (typeof host.warn === 'function') host.warn('保存模型顺序失败', e);
+                }
             });
         }
 
-        // 绑定按钮
-        // 「设为当前」的勾按钮已删除：选择模型归属**消费方**
-        //   （视频通话的 2×2 图片选择区），资源包这边不该再有第二处选择入口 ——
-        //   两个地方都能选，用户会困惑"到底哪边算数"。
-        box.querySelectorAll('.mod-l2dm-rename').forEach((b) => {
-            b.addEventListener('click', () => renameModel(b.getAttribute('data-name'), host));
-        });
-        box.querySelectorAll('.mod-l2dm-del').forEach((b) => {
-            b.addEventListener('click', () => deleteModel(b.getAttribute('data-name'), host));
-        });
-        // 打开这个模型的文件夹 —— 走 host.openFolder（路径白名单在宿主那侧，
-        // 插件只说"我想开我自己目录下的 models/<名>"）。仅本机可用。
-        box.querySelectorAll('.mod-l2dm-folder').forEach((b) => {
-            b.addEventListener('click', async () => {
-                const n = b.getAttribute('data-name');
-                b.disabled = true;
-                try {
-                    const r = await host.openFolder('models/' + n);
-                    if (!r.ok) {
-                        host.alert('打开文件夹失败：' + (r.message || '未知原因')
-                            + '\n\n（这个功能只有在本机、且服务端正在运行时可用）', '打开文件夹');
-                    }
-                } finally {
-                    b.disabled = false;
-                }
-            });
-        });
+        box.querySelectorAll('.mod-card').forEach((card) => bindCardEvents(card, box, host, api));
     }
 
-    /**
-     * 按用户存下的顺序排；没记过的排后面（保持服务端原序）
-     */
-    function sortBySavedOrder(list) {
-        let order = [];
+    function bindCardEvents(card, box, host, api) {
+        const oldName = card.getAttribute('data-model-name') || '';
+
+        const renameBtn = card.querySelector('.mod-l2dm-rename');
+        const editor = card.querySelector('.l2dm-rename-box');
+        const input = card.querySelector('.l2dm-rename-input');
+        const okBtn = card.querySelector('.l2dm-rename-ok');
+        const cancelBtn = card.querySelector('.l2dm-rename-cancel');
+        const errEl = card.querySelector('.l2dm-rename-err');
+        if (renameBtn && editor && input && okBtn && cancelBtn && errEl) {
+            const controls = { card, editor, input, okBtn, cancelBtn, errEl, busy: false };
+            const closeEditor = () => {
+                if (controls.busy) return;
+                editor.classList.add('hidden');
+                setRenameError(controls, '');
+            };
+            renameBtn.addEventListener('click', () => {
+                if (controls.busy) return;
+                box.querySelectorAll('.l2dm-rename-box').forEach((el) => {
+                    if (el !== editor) el.classList.add('hidden');
+                });
+                input.value = oldName;
+                setRenameError(controls, '');
+                editor.classList.remove('hidden');
+                input.focus();
+                input.select();
+            });
+            cancelBtn.addEventListener('click', closeEditor);
+            okBtn.addEventListener('click', () => { void renameModel(oldName, host, api, box, controls); });
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.isComposing) {
+                    e.preventDefault();
+                    void renameModel(oldName, host, api, box, controls);
+                } else if (e.key === 'Escape') {
+                    // 拦下冒泡，避免按 Escape 取消内联输入时连带关掉整个设置弹窗。
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeEditor();
+                }
+            });
+        }
+
+        const delBtn = card.querySelector('.mod-l2dm-del');
+        if (delBtn) {
+            delBtn.addEventListener('click', () => { void deleteModel(oldName, host, api, box, delBtn); });
+        }
+
+        // 打开模型文件夹走 host.openFolder（路径白名单在宿主那侧）；仅本机服务端可用。
+        const folderBtn = card.querySelector('.mod-l2dm-folder');
+        if (folderBtn) {
+            folderBtn.addEventListener('click', async () => {
+                folderBtn.disabled = true;
+                try {
+                    const r = await host.openFolder('models/' + oldName);
+                    if (!r || !r.ok) {
+                        host.alert('打开文件夹失败：' + ((r && r.message) || '未知原因')
+                            + '\n\n（这个功能只有在本机、且服务端正在运行时可用）', '打开文件夹');
+                    }
+                } catch (e) {
+                    host.alert('打开文件夹失败：' + String((e && e.message) || e), '打开文件夹');
+                } finally {
+                    folderBtn.disabled = false;
+                }
+            });
+        }
+    }
+
+    /** 按用户存下的顺序排；host.storage 没有 order 时尝试读一次宿主顶层键做兼容，读不到保持服务端原序 */
+    function sortBySavedOrder(list, host) {
+        let stored = null;
         try {
-            const raw = JSON.parse((window.Store && Store.getItem(ORDER_KEY)) || '[]');
-            if (Array.isArray(raw)) order = raw;
-        } catch (e) { /* 解析失败就当没存过 */ }
-        if (!order.length) return list;
+            stored = host && host.storage ? host.storage.get('order', null) : null;
+        } catch (e) { stored = null; }
+
+        if (stored === null && !legacyOrderRead) {
+            legacyOrderRead = true;
+            try {
+                // 宿主顶层键早期存的是 JSON 字符串；只读不删，迁入插件分区后不污染宿主设置。
+                const raw = window.Store && typeof window.Store.getItem === 'function'
+                    ? window.Store.getItem('elaina_live2d_model_order')
+                    : null;
+                const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                const names = Array.isArray(parsed)
+                    ? parsed.filter((n) => typeof n === 'string' && n)
+                    : [];
+                if (names.length) {
+                    stored = names;
+                    if (host && host.storage) {
+                        try { host.storage.set('order', names); } catch (e) { /* 写不进去本次仍按该顺序显示 */ }
+                    }
+                }
+            } catch (e) { /* 兼容数据解析失败就用服务端原序 */ }
+        }
+
+        const order = Array.isArray(stored)
+            ? stored.filter((n) => typeof n === 'string' && n)
+            : [];
+        if (!order.length) return list.slice();
         return list.slice().sort((a, b) => {
             const ia = order.indexOf(a.name), ib = order.indexOf(b.name);
             if (ia < 0 && ib < 0) return 0;
@@ -193,26 +257,58 @@
         });
     }
 
-    /** HTML 转义（模型名是用户可控的，直接拼进 innerHTML 会出问题） */
+    /** HTML 转义（模型名与错误信息含用户/服务端可控文本，拼进 innerHTML 前必须转义） */
     function esc(s) {
         return String(s == null ? '' : s)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;')
             .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    /** 重命名：真改文件夹（目录名即显示名） */
-    async function renameModel(oldName, host) {
-        if (!oldName) return;
-        let next = null;
+    function setRenameError(controls, message) {
+        controls.errEl.textContent = message || '';
+        controls.errEl.classList.toggle('hidden', !message);
+    }
+
+    function setRenameBusy(controls, busy) {
+        controls.busy = busy;
+        controls.input.disabled = busy;
+        controls.card.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
+    }
+
+    function recordRename(host, oldName, newName) {
         try {
-            next = window.prompt('给这个模型起个新名字（直接改文件夹名，中文/空格都行）：', oldName);
+            const prev = host.storage.get('pendingRenames', []);
+            const items = Array.isArray(prev) ? prev.slice() : [];
+            items.push({ from: String(oldName), to: String(newName) });
+            host.storage.set('pendingRenames', items.slice(-50));
         } catch (e) {
-            host.warn('无法弹出输入框', e);
+            if (host && typeof host.warn === 'function') host.warn('保存模型重命名记录失败', e);
+        }
+        // 排序里若记过旧名字，一并换成新名字，避免改名后的模型掉回列表末尾。
+        try {
+            const order = host.storage.get('order', null);
+            if (Array.isArray(order) && order.includes(oldName)) {
+                host.storage.set('order', order.map((n) => (n === oldName ? newName : n)));
+            }
+        } catch (e) { /* 顺序未同步只影响显示位置 */ }
+    }
+
+    /** 重命名：卡片内联输入确认后真改文件夹名，改名映射留给消费方经 takeRenames 拉取 */
+    async function renameModel(oldName, host, api, box, controls) {
+        if (!oldName || !controls || controls.busy) return;
+        const desired = String(controls.input.value == null ? '' : controls.input.value).trim();
+        if (!desired) {
+            setRenameError(controls, '名字不能为空');
             return;
         }
-        if (next === null) return;            // 取消
-        const desired = String(next).trim();
-        if (!desired || desired === oldName) return;
+        if (desired === oldName) {
+            controls.editor.classList.add('hidden');
+            setRenameError(controls, '');
+            return;
+        }
+
+        setRenameBusy(controls, true);
+        setRenameError(controls, '');
         try {
             const res = await fetch('/api/live2d/rename', {
                 method: 'POST',
@@ -220,57 +316,65 @@
                 body: JSON.stringify({ name: oldName, displayName: desired }),
             });
             const json = await readJsonSafe(res);
-            if (!json.ok) { host.alert(json.message || '重命名失败', '重命名失败'); return; }
-            const newName = json.newName || desired;
+            if (!res.ok || !json || !json.ok) {
+                setRenameError(controls, (json && json.message) || ('重命名失败（HTTP ' + res.status + '）'));
+                return;
+            }
+            const newName = String(json.newName || desired);
+            if (newName !== oldName) recordRename(host, oldName, newName);
             if (newName !== desired) {
                 host.alert('「' + desired + '」已被占用，已改为「' + newName + '」。', '重命名完成');
             }
-            // 迁移"按模型名存的东西"（缩放/水印/跟随）+ 刷新通话界面的下拉
-            if (window.Live2DCall && typeof window.Live2DCall.applyRenamedModel === 'function') {
-                try { await window.Live2DCall.applyRenamedModel(oldName, newName); } catch (e) { /* 忽略 */ }
-            }
-            await refreshList(host);
+            controls.editor.classList.add('hidden');
+            await refreshList(box, host, api);
         } catch (e) {
-            host.alert('重命名失败：' + String((e && e.message) || e), '重命名失败');
+            setRenameError(controls, '重命名失败：' + String((e && e.message) || e));
+        } finally {
+            setRenameBusy(controls, false);
         }
     }
 
     /** 删除：整个模型目录 */
-    async function deleteModel(name, host) {
+    async function deleteModel(name, host, api, box, triggerBtn) {
         if (!name) return;
         const okToGo = await host.confirm(
             '确定删除模型「' + name + '」？\n\n会把这个模型的文件夹整个删掉，无法恢复。', '删除模型');
         if (!okToGo) return;
+        if (triggerBtn) triggerBtn.disabled = true;
         try {
             const res = await fetch('/api/live2d/models/' + encodeURIComponent(name), { method: 'DELETE' });
             const json = await readJsonSafe(res);
-            if (json.ok) await refreshList(host);
-            else host.alert('删除失败：' + (json.message || ''), '删除失败');
+            if (res.ok && json.ok) await refreshList(box, host, api);
+            else host.alert('删除失败：' + (json.message || ('HTTP ' + res.status)), '删除失败');
         } catch (e) {
             host.alert('删除失败：' + String((e && e.message) || e), '删除失败');
+        } finally {
+            if (triggerBtn) triggerBtn.disabled = false;
         }
     }
 
-    /** 引擎状态：告诉用户"能不能用"，而不是只列模型（引擎没就绪时模型也用不了） */
-    function renderEngineStatus() {
-        const box = document.getElementById('l2dmEngineStatus');
+    /** 引擎状态：告诉用户"能不能用"，而不是只列模型 */
+    function renderEngineStatus(box, api) {
         if (!box) return;
-        const ready = window.ElainaLive2DModels && window.ElainaLive2DModels.engineReady
-            ? window.ElainaLive2DModels.engineReady() : false;
+        let ready = false;
+        try {
+            ready = Boolean(api && typeof api.engineReady === 'function' && api.engineReady());
+        } catch (e) { ready = false; }
         box.textContent = ready
-            ? '引擎已加载（打开视频通话时会自动按需加载三分之一个包的量级，这里是已就绪状态）'
-            : '引擎尚未加载 —— 首次打开视频通话时才会按需注入（约 787 KB）';
+            ? '引擎已加载（脚本已注入并就绪，打开 Live2D 功能时可直接使用）'
+            : '引擎尚未加载 —— 首次打开使用 Live2D 的功能时才会按需注入（约 787 KB）';
         box.className = 'text-[11px] leading-relaxed ' + (ready ? 'text-emerald-600' : 'text-indigo-400');
     }
 
-    /** 渲染整个面板（首次打开时调用一次） */
-    function renderPanel(container, host) {
+    /** 渲染整个面板（由 settings.modal 插槽在首次打开时挂载） */
+    function renderPanel(container, host, pluginApi) {
+        if (!container) return;
         container.innerHTML = `
             <section>
                 <div class="modal-label flex items-center gap-2"><span class="text-pink-500">✦</span> Live2D 引擎与模型</div>
                 <p class="text-[11px] text-indigo-300 leading-relaxed mb-3">
-                    这里是模型资源的宿主：上传 / 重命名 / 删除都在这做。
-                    「Live2D 视频通话」只是消费方 —— 它那边选一个模型来用。
+                    这里是模型资源的管理入口：上传 / 重命名 / 删除都在这做。
+                    使用模型的功能（如 Galgame 情景演绎）在各自界面里选择模型。
                     模型仅存本地，不会上传到仓库。
                 </p>
                 <div id="l2dmEngineStatus" class="text-[11px] text-indigo-400 leading-relaxed mb-3"></div>
@@ -278,12 +382,12 @@
                 <div class="space-y-3">
                     <div>
                         <label class="text-xs text-indigo-500 mb-1 block">模型列表</label>
-                        <!-- 卡片式（与插件页同风格）：缩略图 + 名字 + 表情/动作数 + 体积 + 一排图标按钮 -->
+                        <!-- 卡片式：缩略图 + 名字 + 表情/动作数 + 体积 + 一排图标按钮 -->
                         <div id="l2dmModelCards" class="space-y-2"></div>
                         <p class="text-[11px] text-indigo-300 leading-relaxed mt-2">
                             模型名就是它的文件夹名（上传时取 zip 里的文件夹名，拿不到才用
                             <code>model_xxx</code> 这类 id）。改中文、带空格都可以；
-                            该模型的缩放/水印设置会一起迁移。
+                            改名记录会提供给消费方用于同步按模型名保存的设置。
                         </p>
                     </div>
                     <div>
@@ -302,40 +406,42 @@
             </section>
         `;
 
-        renderEngineStatus();
-        void refreshList(host);
+        const statusBox = container.querySelector('#l2dmEngineStatus');
+        const cardsBox = container.querySelector('#l2dmModelCards');
+        const uploadInput = container.querySelector('#l2dmUpload');
 
-        document.getElementById('l2dmUpload')?.addEventListener('change', async (e) => {
-            const file = e.target.files?.[0];
-            const status = document.getElementById('l2dmUploadStatus');
+        renderEngineStatus(statusBox, pluginApi);
+        void refreshList(cardsBox, host, pluginApi);
+
+        if (uploadInput) uploadInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            const status = container.querySelector('#l2dmUploadStatus');
             if (!file || !status) return;
             status.textContent = '上传中…';
             status.className = 'text-[11px] text-indigo-300';
             try {
                 const res = await fetch('/api/live2d/upload', { method: 'POST', body: file });
                 const json = await readJsonSafe(res);
-                if (json.ok) {
-                    // 服务端会跳过 .html/.js/.svg 等类型（防上传后被同源执行）。
-                    // 必须告诉用户跳过了什么，否则"上传成功"却少了文件会很难排查。
+                if (res.ok && json.ok) {
+                    // 服务端会跳过 .html/.js/.svg 等类型；告诉用户跳过了什么，避免"上传成功"却少文件时无从排查。
                     const skipped = Array.isArray(json.blocked) ? json.blocked : [];
-                    status.textContent = '✅ 已上传：' + json.modelName
+                    status.textContent = '已上传：' + json.modelName
                         + (skipped.length ? '　已跳过 ' + skipped.length + ' 个不允许的文件：' + skipped.join('、') : '');
                     status.className = 'text-[11px] text-emerald-600';
-                    await refreshList(host);
+                    await refreshList(cardsBox, host, pluginApi);
                 } else {
-                    status.textContent = '❌ ' + (json.message || '失败');
+                    status.textContent = '上传失败：' + (json.message || '未知原因');
                     status.className = 'text-[11px] text-red-500';
                 }
             } catch (err) {
-                status.textContent = '❌ ' + String((err && err.message) || err);
+                status.textContent = '上传失败：' + String((err && err.message) || err);
                 status.className = 'text-[11px] text-red-500';
             }
             e.target.value = '';
         });
     }
 
-
     /** 暴露给 register：由它挂到 settings.modal 插槽 */
-    window.__l2dmRenderPanel = renderPanel;
-    window.__l2dmRefresh = refreshList;
+    Live2dModelsBridge.renderPanel = renderPanel;
+    Live2dModelsBridge.refresh = refreshList;
 })();

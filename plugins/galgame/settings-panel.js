@@ -1,54 +1,49 @@
-/* ============================================================================
- * 情景演绎设置面板（角色呈现 / Live2D / 背景 / 对话框）
- *
- * 这个面板是合并后**唯一**的设置入口（插件卡片齿轮 →「情景演绎」）：
- *   ① 角色呈现：图片立绘 ↔ Live2D 模型（用户在舞台里真正看到的那套）
- *   ② Live2D：选模型、鼠标跟随与幅度、重置大小位置
- *   ③ 背景：上传图片 / 从场景背景图里挑 / 清除
- *   ④ 对话框：打字机开关
- *   ⑤ 试一下：直接打开情景演绎
- *
- * 为什么包成 init(host)：面板 HTML 由插槽在**被点开时**才插入 DOM，
- *   顶层执行会全部拿到 null。
- *
- * 改一处立刻生效：直接调 window.Live2DCall 暴露的接口并回写 localStorage，
- *   不走宿主的"保存设置"流程 —— 舞台是插件自己的界面，它知道自己该怎么重绘。
- *   存储键统一在 galgame.live2d.* 下。
- * ========================================================================== */
-function initLive2DSettingsPanel(host) {
+// 情景演绎设置面板（角色呈现 / Live2D / 背景 / 对话框）。包成 init(host, root)：面板 HTML 被点开时才插入 DOM，
+// 顶层执行会拿到 null。舞台操作走 GalgameBridge.stage 局部引用，偏好直接以原生布尔/数字写进 host.storage。
+function initLive2DSettingsPanel(host, root) {
     'use strict';
 
+    const scope = root || document;
     const P = 'galgame.live2d.';
+    const LS = {
+        getItem(k) { try { return host.storage.get(k, null); } catch (e) { return null; } },
+        setItem(k, v) { try { host.storage.set(k, v); return true; } catch (e) { return false; } },
+        removeItem(k) { try { host.storage.remove(k); } catch (e) { /* 忽略 */ } },
+    };
     const get = (k, d) => {
-        try { const v = localStorage.getItem(P + k); return v === null ? d : v; } catch (e) { return d; }
+        const v = LS.getItem(P + k);
+        return v === null || v === undefined ? d : v;
     };
-    const set = (k, v) => {
-        try { localStorage.setItem(P + k, String(v)); } catch (e) { /* 配额满就别存了，界面照样生效 */ }
+    const set = (k, v) => LS.setItem(P + k, v);
+    const boolVal = (v, dflt) => {
+        if (v === true || v === '1' || v === 1) return true;
+        if (v === false || v === '0' || v === 0) return false;
+        return dflt;
     };
-    const call = () => window.Live2DCall || null;
-    const $ = (id) => document.getElementById(id);
+    const call = () => (typeof GalgameBridge !== 'undefined' && GalgameBridge.stage) ? GalgameBridge.stage : null;
+    const q = (sel) => (scope && typeof scope.querySelector === 'function') ? scope.querySelector(sel) : null;
+    const qAll = (sel) => (scope && typeof scope.querySelectorAll === 'function')
+        ? Array.prototype.slice.call(scope.querySelectorAll(sel)) : [];
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    // ── ① 角色呈现 ────────────────────────────────────────────
     const MODE_HINT = {
         live2d: '当前用 Live2D 模型。切到「图片立绘」后不会加载引擎，低配设备更省电。',
         portrait: '当前用图片立绘：按 AI 回复里的情绪标签换图，不依赖 Live2D 模型文件。',
     };
 
     function markMode(mode) {
-        document.querySelectorAll('[data-scene-mode]').forEach((btn) => {
+        qAll('[data-scene-mode]').forEach((btn) => {
             const on = btn.getAttribute('data-scene-mode') === mode;
             btn.classList.toggle('is-on', on);
             btn.setAttribute('aria-checked', on ? 'true' : 'false');
         });
-        const hint = $('gsModeHint');
+        const hint = q('#gsModeHint');
         if (hint) hint.textContent = MODE_HINT[mode] || '';
-        // Live2D 专属的那一块在立绘模式下淡出，免得以为改的是立绘的参数
-        const live2dSec = $('gsSecLive2D');
+        const live2dSec = q('#gsSecLive2D');
         if (live2dSec) live2dSec.classList.toggle('is-dim', mode !== 'live2d');
     }
 
-    document.querySelectorAll('[data-scene-mode]').forEach((btn) => {
+    qAll('[data-scene-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const mode = btn.getAttribute('data-scene-mode');
             const api = call();
@@ -57,15 +52,11 @@ function initLive2DSettingsPanel(host) {
             markMode(mode);
         });
     });
-    markMode((call() && typeof call().getSceneMode === 'function')
-        ? call().getSceneMode()
-        : (get('sceneMode', 'live2d') === 'portrait' ? 'portrait' : 'live2d'));
 
-    // ── ② Live2D 模型 ─────────────────────────────────────────
     function renderModels() {
-        const box = $('gsModelList');
-        const empty = $('gsModelEmpty');
-        if (!box) return;
+        const box = q('#gsModelList');
+        if (!box || box.isConnected === false) return;
+        const empty = q('#gsModelEmpty');
         const api = call();
         const list = (api && typeof api.getModelList === 'function') ? (api.getModelList() || []) : [];
         const current = (api && typeof api.getSelectedModel === 'function') ? api.getSelectedModel() : '';
@@ -78,108 +69,185 @@ function initLive2DSettingsPanel(host) {
                 + (on ? '<span class="gs-model-badge">使用中</span>' : '')
                 + '</button>';
         }).join('');
+        if (typeof box.querySelectorAll !== 'function') return;
         box.querySelectorAll('[data-model]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const name = btn.getAttribute('data-model');
                 const a = call();
                 if (a && typeof a.setSelectedModel === 'function') a.setSelectedModel(name);
-                set('selectedModel', name);
+                else set('selectedModel', name);
                 renderModels();
             });
         });
     }
-    // 模型清单是从资源包异步取的：先渲染一次（通常为空），取回来再重绘一次。
-    //   不这么写的话面板第一次打开永远是「还没有模型」，用户以为模型丢了。
-    renderModels();
-    setTimeout(renderModels, 400);
-    setTimeout(renderModels, 1200);
 
-    const manage = $('gsManageModels');
-    if (manage) manage.addEventListener('click', () => {
-        const openers = window.__modSettingsOpeners || {};
-        const open = openers['live2d-models'];
-        if (typeof open === 'function') { open(); return; }
-        host.alert('「Live2D 引擎与模型」没有可打开的设置。\n\n'
-            + '请到「设置 → 插件」确认它已启用（它是模型资源的宿主，装模型要在那儿操作）。', '管理模型');
+    // 并发共用一个请求：首开面板时 render 与 onOpen 紧邻触发，不会重复拉两次清单。
+    let modelsInflight = null;
+    function refreshModelsAsync() {
+        const a = call();
+        if (!a || typeof a.refreshModelList !== 'function') return Promise.resolve();
+        if (modelsInflight) return modelsInflight;
+        const p = Promise.resolve()
+            .then(() => a.refreshModelList())
+            .then(
+                () => { if (modelsInflight === p) modelsInflight = null; renderModels(); },
+                () => { if (modelsInflight === p) modelsInflight = null; renderModels(); }
+            );
+        modelsInflight = p;
+        return p;
+    }
+
+    function openModelsSettings() {
+        try {
+            if (typeof host.hasSettings === 'function' && typeof host.openSettings === 'function'
+                && host.hasSettings('live2d-models')) {
+                if (host.openSettings('live2d-models') !== false) return;
+            }
+        } catch (e) { /* 走下方引导提示 */ }
+        host.alert('暂时打不开「Live2D 引擎与模型」的设置。\n\n'
+            + '请到「设置 → 插件」确认「Live2D 引擎与模型」已启用，然后点它卡片上的齿轮，在弹出的窗口里上传或管理模型。', '管理模型');
+    }
+
+    const manage = q('#gsManageModels');
+    if (manage) manage.addEventListener('click', openModelsSettings);
+    const emptyManage = q('#gsEmptyManageModels');
+    if (emptyManage) emptyManage.addEventListener('click', openModelsSettings);
+
+    const follow = q('#gsMouseFollow');
+    if (follow) follow.addEventListener('change', () => {
+        const a = call();
+        if (a && typeof a.setMouseFollow === 'function') a.setMouseFollow(follow.checked);
+        else set('mouseFollow', !!follow.checked);
     });
-
-    // 鼠标跟随 + 幅度（读 Live2DCall 的真实状态；没有它时回落到存储值）
-    const follow = $('gsMouseFollow');
-    const scale = $('gsMouseScale');
-    const scaleVal = $('gsMouseScaleVal');
+    const scale = q('#gsMouseScale');
+    const scaleVal = q('#gsMouseScaleVal');
     const scaleText = (v) => '×' + (Number(v) / 10).toFixed(1);
-    if (follow) {
-        follow.checked = typeof call()?.getMouseFollow === 'function'
-            ? !!call().getMouseFollow() : get('mouseFollow', '1') !== '0';
-        follow.addEventListener('change', () => {
-            const a = call();
-            if (a && typeof a.setMouseFollow === 'function') a.setMouseFollow(follow.checked);
-            else set('mouseFollow', follow.checked ? '1' : '0');
-        });
-    }
-    if (scale) {
-        const cur = typeof call()?.getMouseFollowScale === 'function'
-            ? Number(call().getMouseFollowScale()) : Number(get('mouseFollowScale', 10));
-        scale.value = String(Number.isFinite(cur) ? Math.max(0, Math.min(10, Math.round(cur))) : 10);
+    if (scale) scale.addEventListener('input', () => {
         if (scaleVal) scaleVal.textContent = scaleText(scale.value);
-        scale.addEventListener('input', () => {
-            if (scaleVal) scaleVal.textContent = scaleText(scale.value);
-            const a = call();
-            if (a && typeof a.setMouseFollowScale === 'function') a.setMouseFollowScale(Number(scale.value));
-            else set('mouseFollowScale', scale.value);
-        });
-    }
-    const reset = $('gsResetModel');
+        const a = call();
+        if (a && typeof a.setMouseFollowScale === 'function') a.setMouseFollowScale(Number(scale.value));
+        else set('mouseFollowScale', Number(scale.value));
+    });
+    const reset = q('#gsResetModel');
     if (reset) reset.addEventListener('click', () => {
         const a = call();
         if (a && typeof a.resetModelView === 'function') { a.resetModelView(); return; }
-        try { localStorage.removeItem(P + 'resize'); } catch (e) { /* 忽略 */ }
+        LS.removeItem(P + 'resize');
         host.alert('模型的大小与位置会在下次打开情景演绎时重新自适应。', '已重置');
     });
 
-    // ── ③ 背景 ────────────────────────────────────────────────
-    const bgInput = $('gsBgImage');
-    const bgClear = $('gsBgClear');
+    function syncControls() {
+        const a = call();
+        const mode = (a && typeof a.getSceneMode === 'function')
+            ? a.getSceneMode() : (get('sceneMode', 'live2d') === 'portrait' ? 'portrait' : 'live2d');
+        markMode(mode);
+        if (follow) {
+            follow.checked = (a && typeof a.getMouseFollow === 'function')
+                ? !!a.getMouseFollow() : boolVal(get('mouseFollow', true), true);
+        }
+        if (scale) {
+            const cur = (a && typeof a.getMouseFollowScale === 'function')
+                ? Number(a.getMouseFollowScale()) : Number(get('mouseFollowScale', 10));
+            scale.value = String(Number.isFinite(cur) ? Math.max(0, Math.min(10, Math.round(cur))) : 10);
+            if (scaleVal) scaleVal.textContent = scaleText(scale.value);
+        }
+        const tw = q('#gsTypewriter');
+        if (tw) tw.checked = (a && typeof a.getTypewriter === 'function')
+            ? !!a.getTypewriter() : boolVal(get('typewriter', true), true);
+    }
+
+    // 自定义背景先等比缩放到最长边 ≤ 1920 再存 JPEG：原图 base64 容易顶破 host.storage 的 1MB 上限导致写入被拒。
+    function compressBackgroundFile(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('图片文件读取失败'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('图片解码失败，格式可能不受支持'));
+                img.onload = () => {
+                    try {
+                        const w0 = Number(img.naturalWidth || img.width) || 0;
+                        const h0 = Number(img.naturalHeight || img.height) || 0;
+                        if (!w0 || !h0) { reject(new Error('读不到图片尺寸')); return; }
+                        const k = Math.min(1, 1920 / Math.max(w0, h0));
+                        const w = Math.max(1, Math.round(w0 * k));
+                        const h = Math.max(1, Math.round(h0 * k));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) { reject(new Error('当前环境不支持画布压缩')); return; }
+                        ctx.fillStyle = '#0b0e14';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        if (!dataUrl || dataUrl.indexOf('data:image/jpeg') !== 0) {
+                            reject(new Error('图片压缩导出失败'));
+                            return;
+                        }
+                        resolve(dataUrl);
+                    } catch (e) { reject(e); }
+                };
+                img.src = String(reader.result || '');
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    const bgInput = q('#gsBgImage');
+    const bgClear = q('#gsBgClear');
     if (bgInput) {
         bgInput.addEventListener('change', () => {
             const file = bgInput.files && bgInput.files[0];
             if (!file) return;
-            if (!/^image\//.test(file.type)) { host.alert('请选择图片文件。', '背景'); return; }
-            const reader = new FileReader();
-            reader.onload = () => {
-                const value = 'url("' + String(reader.result || '') + '")';
-                // 与舞台的 sanitizeBackground 同一白名单：data: 图片是允许的
-                try { localStorage.setItem(P + 'bg', value); } catch (e) { /* 太大存不下 */ }
+            if (!/^image\//.test(file.type)) {
+                host.alert('请选择图片文件。', '背景');
+                try { bgInput.value = ''; } catch (e) { /* 忽略 */ }
+                return;
+            }
+            compressBackgroundFile(file).then((dataUrl) => {
+                const b64 = dataUrl.split(',')[1] || '';
+                if (b64.length > 900 * 1024) {
+                    host.alert('这张背景图压缩后仍超过约 900 KB，存入插件存储可能被拒绝。\n\n请换一张尺寸或体积更小的图片。', '背景图过大');
+                    return;
+                }
+                const value = 'url("' + dataUrl + '")';
+                if (!LS.setItem(P + 'bg', value)) {
+                    host.alert('背景图没能保存到插件存储（存储空间不足或被拒绝写入）。\n\n可以先点「清除」释放旧背景，或换一张更小的图片。', '背景保存失败');
+                    return;
+                }
                 const a = call();
                 if (a && typeof a.setBackground === 'function') a.setBackground(value);
-            };
-            reader.onerror = () => host.error('背景图片读取失败');
-            reader.readAsDataURL(file);
+            }).catch((err) => {
+                host.alert('背景图片处理失败：' + ((err && err.message) || err) + '\n\n请换一张常见格式的图片重试。', '背景');
+            }).then(() => {
+                try { bgInput.value = ''; } catch (e) { /* 忽略 */ }
+            });
         });
     }
     if (bgClear) {
         bgClear.addEventListener('click', () => {
-            try { localStorage.removeItem(P + 'bg'); } catch (e) { /* 忽略 */ }
+            LS.removeItem(P + 'bg');
             const a = call();
             if (a && typeof a.setBackground === 'function') a.setBackground('');
         });
     }
 
-    // 场景背景图：资源包在就才显示这一块（点一张即设为舞台背景）。
-    //   清单走资源包的 api.list()（返回 {file,label,url}），url 由它按真实目录算 ——
-    //   插件不自拼 /mods/ 路径（目录名可能被用户改过）。
     (function renderScenes() {
-        const wrap = $('gsBgScenesWrap');
-        const grid = $('gsBgScenes');
+        const wrap = q('#gsBgScenesWrap');
+        const grid = q('#gsBgScenes');
         if (!wrap || !grid) return;
-        const sb = host.require('scene-backgrounds');
-        const raw = (sb && sb.ok && sb.api && typeof sb.api.list === 'function') ? (sb.api.list() || []) : [];
+        const sb = (typeof host.require === 'function') ? host.require('scene-backgrounds') : null;
+        const api = (sb && sb.ok && sb.api) ? sb.api : null;
+        if (!api || typeof api.list !== 'function') return;
+        let raw = [];
+        try { raw = api.list() || []; } catch (e) { raw = []; }
         if (!raw.length) return;
         wrap.classList.remove('hidden');
         grid.innerHTML = raw.map((s) => {
             const file = (s && s.file) || '';
             const label = (s && s.label) || file;
-            const url = (s && s.url) || ((sb && typeof sb.api?.url === 'function') ? sb.api.url(file) : '');
+            const url = (s && s.url) || (typeof api.url === 'function' ? api.url(file) : '');
             return '<button type="button" class="gs-scene" data-scene="' + esc(file) + '" title="' + esc(label) + '">'
                 + (url ? '<img src="' + esc(url) + '" alt="" loading="lazy">' : '')
                 + '<span>' + esc(label) + '</span></button>';
@@ -187,39 +255,43 @@ function initLive2DSettingsPanel(host) {
         grid.querySelectorAll('[data-scene]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const file = btn.getAttribute('data-scene');
-                const url = (sb && typeof sb.api?.url === 'function') ? sb.api.url(file) : '';
+                const url = typeof api.url === 'function' ? api.url(file) : '';
                 if (!url) return;
                 const value = 'url("' + url + '")';
-                try { localStorage.setItem(P + 'bg', value); } catch (e) { /* 忽略 */ }
+                LS.setItem(P + 'bg', value);
                 const a = call();
                 if (a && typeof a.setBackground === 'function') a.setBackground(value);
             });
         });
     })();
 
-    // ── ④ 对话框 ──────────────────────────────────────────────
-    const tw = $('gsTypewriter');
+    const tw = q('#gsTypewriter');
     if (tw) {
-        tw.checked = get('typewriter', '1') !== '0';
         tw.addEventListener('change', () => {
-            set('typewriter', tw.checked ? '1' : '0');
+            set('typewriter', !!tw.checked);
             const a = call();
-            if (a && typeof a.setTypewriter === 'function') a.setTypewriter(tw.checked);
+            if (a && typeof a.setTypewriter === 'function') a.setTypewriter(!!tw.checked);
         });
     }
 
-    // 语音（朗读 / 语音输入）**不在这里设**：
-    //   朗读默认开、没有开关（配了 TTS 就念，见 index-live2d.js 的说明）；
-    //   语音输入用宿主「设置 → 语音」里配好的 ASR，舞台聊天框那一行的 🎤 直接用。
-    //   这里一个开关都不放 —— 多一份开关就多一份"两边不一致"的来源。
-
-    // ── ⑤ 试一下 ──────────────────────────────────────────────
-    const test = $('gsTest');
+    const test = q('#gsTest');
     if (test) test.addEventListener('click', () => {
         const a = call();
         if (a && typeof a.open === 'function') { a.open(); return; }
-        host.alert('情景演绎还没装配好（Live2D 组件没起来）。刷新页面后再试。', '情景演绎');
+        host.alert('情景演绎还没装配好（舞台组件没起来）。刷新页面后再试。', '情景演绎');
     });
+
+    syncControls();
+    renderModels();
+    refreshModelsAsync();
+
+    // settings.modal 只在首次渲染调 render，之后每次开窗走 onOpen → 这里同步一次控件与模型清单。
+    GalgameBridge.refreshSettingsPanel = function () {
+        if (!scope || scope.isConnected === false) return;
+        syncControls();
+        renderModels();
+        refreshModelsAsync();
+    };
 }
 
-window.__live2dInitSettingsPanel = initLive2DSettingsPanel;
+GalgameBridge.initSettingsPanel = initLive2DSettingsPanel;

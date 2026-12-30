@@ -1,7 +1,7 @@
 {
   "id": "bili-learning",
   "name": "网瘾鱼",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "让 AI 去 B 站只读看首页推荐或按主题搜索视频，提炼后写进记忆页的「网瘾鱼」分区；支持按间隔自动学习。只读，不发评论、不点赞、不投币、不收藏、不私信。",
   "entry": "index.js",
   "styles": [

@@ -1,45 +1,14 @@
-/* ============================================================================
- * 场景背景图（公共资源插件）
- *
- * 与 elaina-avatar 完全同一套路：**只提供资源与接口，不提供界面**，
- * 被「Galgame 界面」与「Live2D 视频通话」依赖。
- *
- * ── 为什么从 galgame 里分出来 ──────────────────────────────────────────────
- *
- * 这批图原先住在 `web/mods/galgame/img/bg/`（31 张 / 7.25 MB），
- * 但用它的**不只是 galgame**：视频通话也要拿它们当背景。
- * 让视频通话去 `host.require('galgame')` 是错的 —— 那意味着
- * "想要背景就得先启用剧情界面"，而且卸载 galgame 会把背景一起带走。
- *
- * 资源与消费者分开之后：
- *   · 想要背景 → 装/启用这一个资源包，两个界面都能用
- *   · 不想要剧情界面 → 关掉 galgame，背景照样在
- *
- * ── 对外接口（挂到 window.ElainaSceneBackgrounds）──────────────────────────
- *   list()              [{ file, label, url }] 全部背景（file 是文件名，不带扩展名）
- *   url(file)           文件名 → 背景图 URL（未知文件名返回空串）
- *   label(file)         文件名 → 中文标签（认不出就回文件名本身）
- *   pick(keyword)       按中文标签/文件名模糊挑一张（供 AI 的 [背景:雪夜] 用）
- *   has(file)           这个文件名存不存在
- * ========================================================================== */
+// 场景背景图（公共资源插件）：只提供背景资源与查询接口、不提供界面；galgame 等消费方共用，
+// 背景不挂在具体界面插件名下，避免为了拿背景被迫启用或保留某个界面。消费方经 host.require('scene-backgrounds') 取用。
 (function () {
     'use strict';
 
     const MOD_ID = 'scene-backgrounds';
 
-    /* 资源基址：★ 不写死目录名。
-       声明的 id 与实际安装目录可能不一致（历史版本装出过带版本号的目录），
-       写死 '/mods/scene-backgrounds/img/bg/' 会在那时全部 404。
-       优先用宿主注入的 assetBase（来自清单归一化后的真实目录）。 */
-    let BASE = '/mods/' + MOD_ID + '/img/bg/';
+    // 资源基址在工厂里用宿主 assetBase() 解析，不写死安装目录名。
+    let BASE = '';
 
-    /**
-     * 场景库：文件名 → 中文标签。**与 img/bg/ 下的实际文件一一对应**。
-     *
-     * 顺序就是界面上的顺序（按场景类型粗排：娱乐 → 室内 → 室外 → 天气）。
-     * 加图时在这里补一行；`check-scene-backgrounds` 会核对两边是否一一对应 ——
-     * 漏一行不会报错，只是那张图在列表里选不到（静默失效），所以要检查盯着。
-     */
+    // 场景库：文件名（不含扩展名）→ 中文标签；加图时必须在这里补一行，否则列表与 pick 都选不到。
     const BGS = [
         ['amusement_park', '游乐园'], ['amusement_plaza', '游乐园广场'], ['arcade', '街机厅'],
         ['bedroom', '卧室'], ['bedroom_cosy', '温馨卧室'], ['bedroom_morning', '清晨卧室'],
@@ -65,13 +34,7 @@
         return BGS.map(([file, label2]) => ({ file, label: label2, url: url(file) }));
     }
 
-    /**
-     * 按关键词挑一张：先精确命中文件名，再命中中文标签，最后子串匹配。
-     *
-     * 为什么需要它：AI 的 `[背景:雪夜]` 给的是中文/模糊说法，
-     * 而内部用的是文件名（street_snow_night）。映射放在资源侧，
-     * 两个消费方（galgame / 视频通话）就不用各写一份匹配逻辑。
-     */
+    // 按关键词挑一张：映射放在资源侧，各消费方共用同一套匹配顺序。
     function pick(keyword) {
         const k = String(keyword || '').trim();
         if (!k) return null;
@@ -91,15 +54,9 @@
         return null;
     }
 
-    window.ElainaSceneBackgrounds = { list, url, label, has, pick, base: BASE };
-
     if (window.ElainaMods && typeof window.ElainaMods.register === 'function') {
         window.ElainaMods.register(MOD_ID, function (host) {
-            // 用宿主给的真实安装位置覆盖约定路径（见上面 BASE 的说明）
-            if (host && typeof host.assetBase === 'function') {
-                BASE = host.assetBase() + 'img/bg/';
-                window.ElainaSceneBackgrounds.base = BASE;
-            }
+            BASE = host.assetBase() + 'img/bg/';
             host.log('背景资源就绪（' + BGS.length + ' 张，基址 ' + BASE + '）');
             return { list, url, label, has, pick, base: () => BASE };
         });

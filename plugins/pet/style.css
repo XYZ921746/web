@@ -1,12 +1,17 @@
-/* 桌宠样式：布局用内联样式写在 index.js 里，这里只放必须用 CSS 定义的部分（动画关键帧等）。 */
+/* 桌宠样式：浮层布局、气泡、输入行、桌面小窗形态与设置面板；index.js 只内联控制位置与显隐。 */
 
-/* 呼吸浮动：让静态图看起来"活着"；同一动画名也被 Galgame 的立绘复用。 */
+:root {
+    --pet-accent: #6366f1;
+    --pet-ink: #1e1b4b;
+}
+
+/* 呼吸浮动：让静态立绘有轻微起伏 */
 @keyframes pet-breathe {
     0%, 100% { transform: translateY(0) scale(1); }
     50% { transform: translateY(-1.2%) scale(1.008); }
 }
 
-/* 表情切换的入场动画：轻微弹一下，让"换表情"这件事被看见 */
+/* 表情切换入场：轻微弹一下，让换表情能被看见 */
 #petAvatar.emo-swap {
     animation: pet-emo-in .32s cubic-bezier(.3, 1.4, .5, 1) both,
                pet-breathe 6.5s ease-in-out infinite;
@@ -16,20 +21,183 @@
     to { opacity: 1; transform: none; }
 }
 
-/* 气泡区滚动条收细（与主界面的 .scroll-soft 风格一致） */
+#petLayer {
+    position: fixed;
+    z-index: 44;
+    width: min(360px, 88vw);
+    filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .35));
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+#petDrag {
+    height: 26px;
+    cursor: move;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: 14px 14px 0 0;
+    background: rgba(255, 255, 255, .55);
+    backdrop-filter: blur(10px);
+    font-size: 11px;
+    color: var(--pet-accent);
+    user-select: none;
+}
+.pet-top-btns {
+    position: absolute;
+    right: 6px;
+    top: 3px;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+.pet-top-btn {
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 10px;
+    border: 1px solid rgba(99, 102, 241, .35);
+    background: rgba(255, 255, 255, .6);
+    cursor: pointer;
+    font-size: 10px;
+    color: var(--pet-accent);
+    line-height: 18px;
+}
+.pet-top-btn.is-on {
+    background: rgba(99, 102, 241, .9);
+    border-color: rgba(99, 102, 241, .9);
+    color: #fff;
+}
+
+#petCard {
+    border-radius: 0 0 18px 18px;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .55));
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, .7);
+    border-top: 0;
+}
+#petBubbles {
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 10px 12px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.pet-avatar-wrap {
+    position: relative;
+    height: 190px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+}
+#petAvatar {
+    max-height: 100%;
+    max-width: 82%;
+    object-fit: contain;
+    object-position: bottom center;
+    animation: pet-breathe 6.5s ease-in-out infinite;
+}
+/* Live2D 层覆盖立绘区域：容器常驻以保持布局尺寸，只有加载成功后才可见并隐藏立绘 */
+.pet-live2d {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+}
+.pet-avatar-wrap.pet-live2d-on #petAvatar { visibility: hidden; }
+.pet-live2d.show { visibility: visible; }
+.pet-live2d canvas { pointer-events: none; width: 100% !important; height: 100% !important; }
+
+.pet-input-row {
+    display: flex;
+    gap: 6px;
+    padding: 8px 10px 12px;
+    align-items: center;
+}
+#petMic, #petClose {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .8);
+    background: rgba(255, 255, 255, .7);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0;
+}
+#petMic { font-size: 15px; }
+#petMic.is-listening {
+    background: rgba(244, 63, 94, .92);
+    border-color: rgba(244, 63, 94, .95);
+    box-shadow: 0 0 0 4px rgba(244, 63, 94, .22);
+}
+#petInput {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    background: rgba(255, 255, 255, .8);
+    font-size: 13px;
+    color: var(--pet-ink);
+    outline: none;
+}
+#petInput:focus { border-color: rgba(99, 102, 241, .55); }
+#petSend {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    cursor: pointer;
+    background: linear-gradient(135deg, #f472b6, #a78bfa);
+    color: #fff;
+    font-size: 15px;
+    padding: 0;
+}
+
+.pet-bubble {
+    max-width: 88%;
+    padding: 7px 11px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+.pet-bubble.me {
+    align-self: flex-end;
+    background: linear-gradient(135deg, rgba(244, 114, 182, .9), rgba(167, 139, 250, .9));
+    color: #fff;
+}
+.pet-bubble.ai {
+    align-self: flex-start;
+    background: rgba(255, 255, 255, .92);
+    color: var(--pet-ink);
+    border: 1px solid rgba(255, 255, 255, .9);
+}
+.pet-bubble-who {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: .75;
+    margin-bottom: 2px;
+}
+.pet-bubble-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* 气泡区滚动条收细 */
 #petBubbles::-webkit-scrollbar { width: 4px; }
 #petBubbles::-webkit-scrollbar-track { background: transparent; }
 #petBubbles::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .45); border-radius: 9999px; }
 
-/* 小屏适配：桌宠不能占满整个屏幕，否则挡住主界面 */
+/* 小屏适配：桌宠不能占满整个屏幕 */
 @media (max-width: 560px) {
-    #petLayer { width: min(300px, 92vw) !important; }
-    #petLayer #petAvatar { max-height: 150px !important; }
+    #petLayer { width: min(300px, 92vw); }
+    #petLayer #petAvatar { max-height: 150px; }
 }
 
-/* 桌面置顶小窗形态（root 已被搬进 PiP 文档）：内联样式是为应用内浮层写的，
- * 要用 !important 才盖得过；整窗就是桌宠，去掉悬浮投影、按窗口大小撑满重排。 */
-.pet-desktop {
+/* 桌面置顶小窗形态（root 在 PiP 文档内）：选择器特异性高于上面的浮层规则；display 需盖过内联 display:block */
+#petLayer.pet-desktop {
     position: static !important;
     width: 100% !important;
     height: 100vh !important;
@@ -38,19 +206,166 @@
     filter: none !important;
     z-index: auto !important;
 }
-.pet-desktop #petDragHint { display: none; }
-.pet-desktop #petDrag {
+#petLayer.pet-desktop #petDragHint { display: none; }
+#petLayer.pet-desktop #petDrag {
     cursor: default;
     border-radius: 0;
     flex: none;
 }
-.pet-desktop #petCard {
+#petLayer.pet-desktop #petCard {
     flex: 1;
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border-radius: 0 !important;
-    border: 0 !important;
+    border-radius: 0;
+    border: 0;
 }
-.pet-desktop #petBubbles { flex: 1; max-height: none !important; min-height: 0; }
-.pet-desktop #petAvatar { max-height: 160px !important; }
+#petLayer.pet-desktop #petBubbles { flex: 1; max-height: none; min-height: 0; }
+#petLayer.pet-desktop #petAvatar { max-height: 160px; }
+
+/* 设置 → 插件 → 齿轮 设置窗面板：分组行 + 宿主主题变量，深浅色都不靠写死底色 */
+.pet-settings-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--pixso-brown, var(--pet-ink));
+    font-size: 13px;
+    line-height: 1.5;
+}
+.pet-set-group {
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--pixso-line, rgba(99, 102, 241, .16));
+    background: color-mix(in srgb, var(--pixso-panel, #fff) 82%, transparent);
+}
+.pet-set-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 14px;
+    cursor: pointer;
+}
+.pet-set-row + .pet-set-row {
+    border-top: 1px solid var(--pixso-line, rgba(99, 102, 241, .16));
+}
+.pet-set-row:hover {
+    background: color-mix(in srgb, var(--pixso-panel-soft, #f1e8d7) 55%, transparent);
+}
+.pet-set-row-sub {
+    padding-left: 26px;
+}
+.pet-set-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+.pet-set-copy strong {
+    font-weight: 600;
+}
+.pet-set-row-sub strong {
+    font-weight: 500;
+}
+.pet-set-row input[type="checkbox"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--pixso-green, var(--pet-accent));
+}
+.pet-set-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 12px 14px 10px;
+}
+.pet-set-head .pet-set-btn {
+    flex: none;
+}
+.pet-set-hint {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    opacity: .72;
+}
+.pet-set-body {
+    padding: 0 14px 10px;
+}
+.pet-set-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--pixso-line, rgba(99, 102, 241, .25));
+    background: var(--pixso-panel-soft, rgba(255, 255, 255, .55));
+    color: inherit;
+    font-size: 12.5px;
+    outline: none;
+}
+.pet-set-select:disabled {
+    opacity: .5;
+}
+.pet-set-tip {
+    padding: 0 14px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--pixso-warn, #b45309);
+}
+.pet-set-tip:empty {
+    display: none;
+}
+.pet-set-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+}
+.pet-set-btn {
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--pixso-green, #8a6a1f);
+    color: var(--rd-accent-contrast, #fff);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.pet-set-btn:hover {
+    filter: brightness(.96);
+}
+.pet-set-btn-ghost {
+    color: var(--pixso-brown, var(--pet-ink));
+    background: transparent;
+    border-color: var(--pixso-line, rgba(99, 102, 241, .28));
+}
+.pet-set-btn:disabled {
+    opacity: .55;
+    cursor: default;
+    filter: none;
+}
+.pet-set-btn.is-listening {
+    background: #e11d48;
+    border-color: #e11d48;
+    color: #fff;
+}
+.pet-set-status {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--pixso-brown-soft, var(--pet-ink));
+    opacity: .8;
+}
+.pet-set-status:empty {
+    display: none;
+}
+.pet-set-foot {
+    margin-top: 0;
+    font-size: 11.5px;
+    line-height: 1.55;
+    opacity: .6;
+}

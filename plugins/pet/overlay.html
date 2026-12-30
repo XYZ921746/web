@@ -14,21 +14,32 @@
   /* 人物是唯一的交互面：按住拖动（JS 实现并经壳挪窗），短按弹出菜单。 */
   #char {
       position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%);
-      max-height: 88%; max-width: 88%; object-fit: contain; object-position: bottom center;
+      max-height: 76%; max-width: 82%; object-fit: contain; object-position: bottom center;
+      z-index: 1;
       animation: breathe 6.5s ease-in-out infinite;
       user-select: none; -webkit-user-drag: none;
       touch-action: none;   /* 触屏拖动不被当成滚动，指针事件才连得上 */
       cursor: grab;
   }
   #char:active { cursor: grabbing; }
+  /* Live2D 层与立绘占同一块区域：容器常驻保持尺寸，加载成功后才替换立绘 */
+  #live2d {
+      position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%);
+      width: 82%; height: 76%;
+      z-index: 1; visibility: hidden;
+  }
+  #live2d.show { visibility: visible; }
+  #live2d canvas { pointer-events: none; width: 100% !important; height: 100% !important; }
+  #char.pet-live2d-on { visibility: hidden; }
   @keyframes breathe {
       0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
       50% { transform: translateX(-50%) translateY(-1.2%) scale(1.008); }
   }
   /* 说话气泡：人物左上角（头顶偏左），只展示、不接收点击 */
   #bubble {
-      position: fixed; left: 6px; top: 64px;
-      max-width: 60%; box-sizing: border-box; padding: 8px 12px;
+      position: fixed; left: 8px; top: 8px;
+      max-width: 72%; box-sizing: border-box; padding: 8px 12px;
+      z-index: 20;
       border-radius: 14px; background: rgba(255, 255, 255, .94); color: #1e1b4b;
       font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
       box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
@@ -37,7 +48,7 @@
   #bubble.show { opacity: 1; }
   /* 点击人物弹出的菜单：贴在人物右上方 */
   #menu {
-      position: fixed; right: 8px; top: 42%;
+      position: fixed; right: 8px; top: 42%; z-index: 30;
       display: flex; flex-direction: column; gap: 2px;
       padding: 6px; border-radius: 14px;
       background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px);
@@ -58,7 +69,7 @@
   #menu .tag { margin-left: auto; font-size: 10px; color: #6366f1; }
   /* 聊天输入条：人物脚下，进入聊天模式才出现 */
   #inputRow {
-      position: fixed; left: 6px; right: 6px; bottom: 6px;
+      position: fixed; left: 6px; right: 6px; bottom: 6px; z-index: 25;
       display: none; gap: 6px; align-items: center;
       padding: 6px; border-radius: 14px;
       background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px);
@@ -70,6 +81,15 @@
       flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
       font-size: 13px; color: #1e1b4b; padding: 6px 4px;
   }
+  #chatMic {
+      flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0;
+      background: rgba(99, 102, 241, .12); color: #4f46e5;
+      font-size: 14px; cursor: pointer;
+  }
+  #chatMic.is-listening {
+      background: rgba(244, 63, 94, .92); color: #fff;
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, .22);
+  }
   #chatSend {
       flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0;
       background: linear-gradient(135deg, #f472b6, #a78bfa); color: #fff;
@@ -77,7 +97,7 @@
   }
   /* 桌宠自己的设置面板（菜单「设置」打开）：频率与朗读，都在这调，不跳主应用 */
   #settings {
-      position: fixed; left: 8px; right: 8px; top: 34%;
+      position: fixed; left: 8px; right: 8px; top: 34%; z-index: 35;
       padding: 10px 12px; border-radius: 14px;
       background: rgba(255, 255, 255, .94); backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, .9);
@@ -98,44 +118,70 @@
 <body>
   <div id="bubble"></div>
   <img id="char" alt="伊蕾娜" draggable="false">
+  <div id="live2d"></div>
   <div id="menu">
     <button id="mChat"><span class="ico">💬</span>聊天</button>
+    <button id="mVoice"><span class="ico">🎤</span>语音输入<span class="tag" id="voiceTag">Alt+V</span></button>
+    <button id="mBind"><span class="ico">📌</span>绑定对话<span class="tag" id="bindTag">跟随</span></button>
     <button id="mSettings"><span class="ico">⚙️</span>设置</button>
     <button id="mProactive"><span class="ico">⚡</span>主动搭话<span class="tag" id="proTag">关</span></button>
+    <button id="mTts"><span class="ico">🔊</span>自动朗读<span class="tag" id="ttsTag">开</span></button>
     <button id="mHide"><span class="ico">✕</span>收起桌宠</button>
   </div>
   <div id="settings">
     <h4>桌宠设置</h4>
-    <label><input type="radio" name="freq" value="fast">快（5 分钟以内随机搭一次）</label>
-    <label><input type="radio" name="freq" value="medium">中（30 分钟以内随机搭一次）</label>
-    <label><input type="radio" name="freq" value="slow">慢（1 小时以内随机搭一次）</label>
-    <div class="row">
-      <label><input type="radio" name="freq" value="custom">自定义</label>
-      <input type="number" id="customMin" min="1" max="720"> 分钟搭一次
-    </div>
+    <label><input type="checkbox" id="restrictedToggle">限制模式（降低主动搭话频率）</label>
     <label><input type="checkbox" id="ttsToggle">桌宠说话时朗读（TTS）</label>
+    <button class="close" id="bindCurrent">绑定当前对话</button>
+    <p class="hint" id="bindHint">跟随当前对话</p>
     <button class="close" id="settingsClose">完成</button>
-    <p class="hint">主动搭话开启时，AI 会随机截取屏幕画面看看你在做什么再搭话；截图只会发给你自己配置的 AI 供应商。</p>
+    <p class="hint">主动搭话间隔纯随机：普通约 5–30 分钟一次，限制模式约 60–180 分钟一次。AI 会结合上下文决定要不要开口，冷战中可能选择不搭话。快捷键 Alt+V 可开始/结束语音输入（需先在主应用配置语音识别 ASR）。</p>
   </div>
   <div id="inputRow">
+    <button id="chatMic" title="语音输入（Alt+V）">🎤</button>
     <input id="chatInput" type="text" placeholder="和伊蕾娜说点什么…" autocomplete="off">
     <button id="chatSend" title="发送">➤</button>
   </div>
+<script src="live2d-view.js"></script>
 <script>
 (function () {
     'use strict';
     // 页面只依赖 Web 标准能力（BroadcastChannel + DOM）：数据从主页面来，菜单动作也发回主页面，
     // 由主页面经宿主 API 落地——本页对壳的唯一直接依赖是拖动时的挪窗消息（主页面代替不了这件事）。
     var ch = document.getElementById('char');
+    var live2dLayer = document.getElementById('live2d');
     var bubble = document.getElementById('bubble');
     var menu = document.getElementById('menu');
     var settings = document.getElementById('settings');
     var inputRow = document.getElementById('inputRow');
     var chatInput = document.getElementById('chatInput');
     var proTag = document.getElementById('proTag');
+    var ttsTag = document.getElementById('ttsTag');
+    var voiceTag = document.getElementById('voiceTag');
+    var bindTag = document.getElementById('bindTag');
+    var bindHint = document.getElementById('bindHint');
+    var chatMic = document.getElementById('chatMic');
     var hideTimer = null;
     var chan = new BroadcastChannel('elaina-pet');
     var emotions = {};   // 情绪键 -> 立绘 URL（主页面 init 时下发，本页不自己拼路径）
+    var curCfg = { restricted: false, tts: true, bindTitle: '' };
+    var curVoiceState = 'idle';
+    var live2dViewer = null;
+    var live2dSeq = 0;
+    var live2dKey = '';
+
+    function paintVoice() {
+        var listening = curVoiceState === 'listening' || curVoiceState === 'paused';
+        if (chatMic) {
+            chatMic.textContent = listening ? '⏹' : '🎤';
+            chatMic.classList.toggle('is-listening', listening);
+            chatMic.title = listening ? '结束语音输入并发送（Alt+V）' : '语音输入（Alt+V）';
+        }
+        if (voiceTag) voiceTag.textContent = listening ? '聆听' : 'Alt+V';
+    }
+    function toggleVoice() {
+        chan.postMessage({ type: 'voice-toggle' });
+    }
 
     function showBubble(text) {
         var t = String(text == null ? '' : text);
@@ -158,12 +204,23 @@
             setEmotion(d.emotion);
             if (d.bubble) showBubble(d.bubble);
             setProactiveTag(d.proactive);
+            if (d.settings) applySettings(d.settings);
+            if (d.live2d) applyLive2d(d.live2d);
+            curVoiceState = d.voice ? String(d.voice) : 'idle';
+            paintVoice();
+        } else if (d.type === 'live2d') {
+            applyLive2d(d.live2d || {});
         } else if (d.type === 'emotion') {
             setEmotion(d.key);
         } else if (d.type === 'bubble') {
             showBubble(d.text);
         } else if (d.type === 'proactive') {
             setProactiveTag(d.on);
+        } else if (d.type === 'settings') {
+            applySettings(d.settings || {});
+        } else if (d.type === 'voice-state') {
+            curVoiceState = d.state ? String(d.state) : 'idle';
+            paintVoice();
         } else if (d.type === 'show-settings') {
             hideMenu();
             hideInput();
@@ -175,30 +232,209 @@
     // 主页面可能先于本页建好监听，也可能晚于本页加载完成——hello 触发 init，谁来晚了都能对上
     chan.postMessage({ type: 'hello' });
 
-    // ── 命中区域上报：壳按这些矩形放行真实鼠标，其余像素穿透 ──
+    // 命中区域上报：壳按这些矩形放行真实鼠标，其余像素穿透。
+    // 人物矩形不能取元素框：透明立绘的空白边和 Live2D 画布留白都不该挡到桌面，
+    // 静态图按 alpha 扫描出行段，Live2D 用模型包围盒——只把人真正占的地方交给壳。
+    var alphaBands = null;
+
+    function computeAlphaBands(img) {
+        var iw = img.naturalWidth || 0, ih = img.naturalHeight || 0;
+        if (!iw || !ih) return null;
+        // 降采样后扫描：命中区域只用来挡鼠标，不需要原图精度，小图能把切换表情时的开销压到可忽略。
+        var scale = Math.min(1, 260 / Math.max(iw, ih));
+        var w = Math.max(1, Math.round(iw * scale));
+        var h = Math.max(1, Math.round(ih * scale));
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+        try { ctx.drawImage(img, 0, 0, w, h); } catch (e) { return null; }
+        var data;
+        try { data = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+        var bands = [];
+        var segH = Math.max(1, Math.ceil(h / 32));
+        for (var sy = 0; sy < h; sy += segH) {
+            var y1 = Math.min(h, sy + segH);
+            var minX = w, maxX = -1;
+            for (var y = sy; y < y1; y++) {
+                var row = y * w * 4;
+                for (var x = 0; x < w; x++) {
+                    if (data[row + x * 4 + 3] > 24) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                    }
+                }
+            }
+            if (maxX < 0) continue;
+            var band = { y0: sy, y1: y1, x0: minX, x1: maxX + 1 };
+            var prev = bands[bands.length - 1];
+            if (prev
+                    && (prev.x1 - prev.x0) <= (band.x1 - band.x0) + w * 0.04
+                    && (band.x1 - band.x0) <= (prev.x1 - prev.x0) + w * 0.04) {
+                if (band.x0 < prev.x0) prev.x0 = band.x0;
+                if (band.x1 > prev.x1) prev.x1 = band.x1;
+                prev.y1 = band.y1;
+            } else {
+                bands.push(band);
+            }
+        }
+        return bands.length ? { src: img.src, w: w, h: h, bands: bands } : null;
+    }
+
+    function charHitRects() {
+        var out = [];
+        if (live2dViewer && live2dLayer && live2dLayer.classList.contains('show')) {
+            // 以渲染结果的 alpha 为准：模型包围盒仍包含画布留白，按可见像素分段上报才不会挡住桌面。
+            var visible = null;
+            try { visible = live2dViewer.getVisibleRects(); } catch (e) { visible = null; }
+            if (visible && visible.length) return visible;
+            var lr = null;
+            try { lr = live2dViewer.getHitRect(); } catch (e) { lr = null; }
+            if (!lr) {
+                var box = live2dLayer.getBoundingClientRect();
+                lr = { left: box.left, top: box.top, width: box.width, height: box.height };
+            }
+            if (lr && lr.width > 0 && lr.height > 0) out.push(lr);
+            return out;
+        }
+        var r = ch.getBoundingClientRect();
+        if (!r.width || !r.height) return out;
+        if (alphaBands && alphaBands.src === ch.src) {
+            for (var i = 0; i < alphaBands.bands.length; i++) {
+                var b = alphaBands.bands[i];
+                var left = r.left + (b.x0 / alphaBands.w) * r.width;
+                var top = r.top + (b.y0 / alphaBands.h) * r.height;
+                var right = r.left + (b.x1 / alphaBands.w) * r.width;
+                var bottom = r.top + (b.y1 / alphaBands.h) * r.height;
+                out.push({ left: left, top: top, width: right - left, height: bottom - top });
+            }
+            return out;
+        }
+        out.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+        return out;
+    }
+
+    function pushHitRect(rects, rect) {
+        var pad = 2;   // 边界给一点容差，避免贴着人物轮廓的点击被判成穿透
+        rects.push([
+            Math.round(rect.left - pad), Math.round(rect.top - pad),
+            Math.round(rect.width + pad * 2), Math.round(rect.height + pad * 2)
+        ]);
+    }
+
+    var lastHitJson = '';
+
     function sendHit() {
         var rects = [];
         try {
-            var cr = ch.getBoundingClientRect();
-            rects.push([Math.round(cr.left), Math.round(cr.top), Math.round(cr.width), Math.round(cr.height)]);
-            if (menu.classList.contains('show')) {
-                var mr = menu.getBoundingClientRect();
-                rects.push([Math.round(mr.left), Math.round(mr.top), Math.round(mr.width), Math.round(mr.height)]);
-            }
-            if (settings.classList.contains('show')) {
-                var sr = settings.getBoundingClientRect();
-                rects.push([Math.round(sr.left), Math.round(sr.top), Math.round(sr.width), Math.round(sr.height)]);
-            }
-            if (inputRow.classList.contains('show')) {
-                var ir = inputRow.getBoundingClientRect();
-                rects.push([Math.round(ir.left), Math.round(ir.top), Math.round(ir.width), Math.round(ir.height)]);
+            var chars = charHitRects();
+            for (var i = 0; i < chars.length; i++) pushHitRect(rects, chars[i]);
+            if (menu.classList.contains('show')) pushHitRect(rects, menu.getBoundingClientRect());
+            if (settings.classList.contains('show')) pushHitRect(rects, settings.getBoundingClientRect());
+            if (inputRow.classList.contains('show')) pushHitRect(rects, inputRow.getBoundingClientRect());
+        } catch (e) { /* 忽略 */ }
+        var json = JSON.stringify(rects);
+        // Live2D 呼吸/眨眼会周期性改变轮廓：矩形没变就不必反复给壳发消息。
+        if (json === lastHitJson) return;
+        lastHitJson = json;
+        postToShell({ type: 'mod-window-hit', rects: json });
+    }
+
+    // Live2D：主页面下发模型地址，本页自己渲染（透明窗里没有宿主 API，模型资源走服务端静态映射）。
+    // 壳会定时推送系统光标坐标：命中区域外鼠标穿透后页面收不到 pointermove，全屏跟随只能靠壳转发。
+    function listenShellCursor() {
+        function onMsg(d) {
+            if (!d || d.type !== 'mod-window-cursor') return;
+            if (!live2dViewer || !live2dLayer || !live2dLayer.classList.contains('show')) return;
+            live2dViewer.focusAt(Number(d.x) || 0, Number(d.y) || 0);
+        }
+        try {
+            if (window.mygo && typeof window.mygo.on === 'function') {
+                window.mygo.on('elaina:shell', onMsg);
+                return;
             }
         } catch (e) { /* 忽略 */ }
-        postToShell({ type: 'mod-window-hit', rects: JSON.stringify(rects) });
+        try {
+            if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEventListener === 'function') {
+                window.chrome.webview.addEventListener('message', function (ev) {
+                    var d = ev && ev.data;
+                    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+                    onMsg(d);
+                });
+            }
+        } catch (e) { /* 忽略 */ }
     }
-    ch.addEventListener('load', function () { sendHit(); });
+    var hasShellCursor = false;
+    try {
+        hasShellCursor = Boolean((window.mygo && typeof window.mygo.on === 'function')
+            || (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEventListener === 'function'));
+    } catch (e) { hasShellCursor = false; }
+    listenShellCursor();
+    var live2dHitTimer = null;
+    function startLive2dHitLoop() {
+        if (live2dHitTimer) return;
+        live2dHitTimer = setInterval(function () {
+            if (live2dViewer && live2dLayer.classList.contains('show')) sendHit();
+        }, 400);
+    }
+    function stopLive2dHitLoop() {
+        if (live2dHitTimer) { clearInterval(live2dHitTimer); live2dHitTimer = null; }
+    }
+    function destroyLive2d() {
+        stopLive2dHitLoop();
+        if (live2dViewer) {
+            try { live2dViewer.destroy(); } catch (e) { /* 忽略 */ }
+            live2dViewer = null;
+        }
+        if (live2dLayer) live2dLayer.classList.remove('show');
+        if (ch) ch.classList.remove('pet-live2d-on');
+    }
+    function applyLive2d(cfg) {
+        var next = cfg || {};
+        var url = String(next.modelJsonUrl || '');
+        var want = Boolean(next.enabled) && Boolean(url);
+        var key = want ? (url + '|' + String(next.engineBase || '')) : '';
+        if (key === live2dKey) return;
+        live2dKey = key;
+        var seq = ++live2dSeq;
+        destroyLive2d();
+        if (!want) { sendHit(); return; }
+        var lib = window.PetLive2DView;
+        if (!lib || typeof lib.create !== 'function') { sendHit(); return; }
+        var viewer = lib.create({
+            container: live2dLayer,
+            engineBase: String(next.engineBase || '/live2d/vendor/'),
+            modelJsonUrl: url
+        });
+        live2dViewer = viewer;
+        viewer.load().then(function () {
+            if (seq !== live2dSeq || live2dViewer !== viewer) return;
+            live2dLayer.classList.add('show');
+            ch.classList.add('pet-live2d-on');
+            // 视线跟随：有壳光标推送时由壳覆盖全屏，否则退回窗口内 pointermove。
+            viewer.attachPointer(window, { resetOnLeave: !hasShellCursor });
+            startLive2dHitLoop();
+            sendHit();
+        }).catch(function () {
+            if (seq !== live2dSeq || live2dViewer !== viewer) return;
+            destroyLive2d();
+            sendHit();
+        });
+    }
 
-    // ── 菜单 ──
+    ch.addEventListener('load', function () {
+        alphaBands = computeAlphaBands(ch);
+        sendHit();
+    });
+    window.addEventListener('resize', function () {
+        if (live2dViewer && typeof live2dViewer.resize === 'function') {
+            try { live2dViewer.resize(); } catch (e) { /* 忽略 */ }
+        }
+        sendHit();
+    });
+
+    // 菜单
     function toggleMenu() { menu.classList.toggle('show'); hidePanel(settings); hideInput(); sendHit(); }
     function hideMenu() { menu.classList.remove('show'); }
     function hidePanel(p) { p.classList.remove('show'); }
@@ -210,6 +446,14 @@
         sendHit();
         if (inputRow.classList.contains('show')) chatInput.focus();
     });
+    document.getElementById('mVoice').addEventListener('click', function () {
+        hideMenu();
+        toggleVoice();
+    });
+    document.getElementById('mBind').addEventListener('click', function () {
+        hideMenu();
+        chan.postMessage({ type: 'bind-current' });
+    });
     document.getElementById('mSettings').addEventListener('click', function () {
         hideMenu();
         hideInput();
@@ -218,37 +462,55 @@
     document.getElementById('mProactive').addEventListener('click', function () {
         chan.postMessage({ type: 'proactive-toggle' });   // 新状态由主页面回推 proactive 消息
     });
+    document.getElementById('mTts').addEventListener('click', function () {
+        var next = !curCfg.tts;
+        curCfg.tts = next;
+        ttsTag.textContent = next ? '开' : '关';
+        document.getElementById('ttsToggle').checked = next;
+        // 沿用 settings-set / settings 通道，只改 tts，其余项带当前缓存值
+        chan.postMessage({ type: 'settings-set', settings: { restricted: curCfg.restricted, tts: next } });
+    });
     document.getElementById('mHide').addEventListener('click', function () {
         hideMenu();
         chan.postMessage({ type: 'close-request' });
     });
 
-    // ── 桌宠设置面板 ──
+    // 桌宠设置面板
     function applySettings(cfg) {
-        var freq = cfg.freq || 'fast';
-        var radios = settings.querySelectorAll('input[name="freq"]');
-        for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === freq;
-        document.getElementById('customMin').value = cfg.customMin || 15;
-        document.getElementById('ttsToggle').checked = Boolean(cfg.tts);
+        var restricted = cfg.restricted == null ? curCfg.restricted
+            : (cfg.restricted === true || cfg.restricted === '1' || cfg.restricted === 1);
+        var tts = cfg.tts == null ? curCfg.tts : (cfg.tts === true || cfg.tts === '1' || cfg.tts === 1);
+        var bindTitle = cfg.bindTitle == null ? curCfg.bindTitle : String(cfg.bindTitle || '');
+        curCfg = { restricted: restricted, tts: tts, bindTitle: bindTitle };
+        var restrictedEl = document.getElementById('restrictedToggle');
+        if (restrictedEl) restrictedEl.checked = restricted;
+        document.getElementById('ttsToggle').checked = tts;
+        ttsTag.textContent = tts ? '开' : '关';
+        if (bindTag) bindTag.textContent = bindTitle ? '已绑定' : '跟随';
+        if (bindHint) bindHint.textContent = bindTitle ? ('当前绑定：' + bindTitle) : '跟随主界面当前对话';
     }
     function collectSettings() {
-        var freq = 'fast';
-        var radios = settings.querySelectorAll('input[name="freq"]');
-        for (var i = 0; i < radios.length; i++) if (radios[i].checked) freq = radios[i].value;
-        var customMin = Math.max(1, Math.min(720, Number(document.getElementById('customMin').value) || 15));
-        return { freq: freq, customMin: customMin, tts: document.getElementById('ttsToggle').checked };
+        var cfg = {
+            restricted: document.getElementById('restrictedToggle').checked,
+            tts: document.getElementById('ttsToggle').checked
+        };
+        curCfg = { restricted: cfg.restricted, tts: cfg.tts, bindTitle: curCfg.bindTitle };
+        return cfg;
     }
     function pushSettings() {
         var cfg = collectSettings();
         chan.postMessage({ type: 'settings-set', settings: cfg });   // 主页面落盘并回推
     }
     settings.addEventListener('change', function () { pushSettings(); });
+    document.getElementById('bindCurrent').addEventListener('click', function () {
+        chan.postMessage({ type: 'bind-current' });
+    });
     document.getElementById('settingsClose').addEventListener('click', function () {
         hidePanel(settings);
         sendHit();
     });
 
-    // ── 聊天输入 ──
+    // 聊天输入
     function sendChat() {
         var v = String(chatInput.value || '').trim();
         if (!v) return;
@@ -256,11 +518,22 @@
         chan.postMessage({ type: 'chat-send', text: v });
     }
     document.getElementById('chatSend').addEventListener('click', sendChat);
+    if (chatMic) chatMic.addEventListener('click', toggleVoice);
     chatInput.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') { ev.stopPropagation(); sendChat(); }
     });
+    window.addEventListener('keydown', function (ev) {
+        if (ev.repeat || !ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        var k = String(ev.key || '');
+        if (ev.code === 'KeyV' || k === 'v' || k === 'V') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            toggleVoice();
+        }
+    }, true);
+    paintVoice();
 
-    // ── 拖动 + 点击 ──
+    // 拖动 + 点击
     // 挪窗消息直接发给壳（mod-window-move-*）：主窗口代替不了「移动另一个窗」这件事。
     function postToShell(msg) {
         try {
@@ -270,13 +543,17 @@
     }
     var DRAG_THRESHOLD = 5;   // 位移超过它才算拖动；否则抬起时按「点击」处理（弹菜单）
     var drag = null;
-    ch.addEventListener('pointerdown', function (ev) {
+    // 立绘和 Live2D 容器都可能是当前可见的人物，拖动/点击要绑在两者上
+    function onPointerDown(ev) {
         if (ev.button !== 0 && ev.pointerType === 'mouse') return;
         drag = { x: ev.screenX, y: ev.screenY, moved: false };
-        if (ch.setPointerCapture) { try { ch.setPointerCapture(ev.pointerId); } catch (e) { /* 忽略 */ } }
+        var surface = ev.currentTarget;
+        if (surface && surface.setPointerCapture) {
+            try { surface.setPointerCapture(ev.pointerId); } catch (e) { /* 忽略 */ }
+        }
         ev.preventDefault();
-    });
-    ch.addEventListener('pointermove', function (ev) {
+    }
+    function onPointerMove(ev) {
         if (!drag) return;
         var dx = ev.screenX - drag.x, dy = ev.screenY - drag.y;
         if (!drag.moved && Math.abs(dx) * Math.abs(dx) + Math.abs(dy) * Math.abs(dy) < DRAG_THRESHOLD * DRAG_THRESHOLD) return;
@@ -288,7 +565,7 @@
         }
         postToShell({ type: 'mod-window-move', x: dx, y: dy });
         ev.preventDefault();
-    });
+    }
     function finishDrag(wasCancelled) {
         if (!drag) return;
         var wasClick = !drag.moved;
@@ -296,13 +573,21 @@
         postToShell({ type: 'mod-window-move-end' });
         if (wasClick && !wasCancelled) toggleMenu();
     }
-    ch.addEventListener('pointerup', function () { finishDrag(false); });
-    ch.addEventListener('pointercancel', function () { finishDrag(true); });
-    // 右键同样弹菜单（鼠标用户的习惯）；拖动中的右键忽略
-    ch.addEventListener('contextmenu', function (ev) {
+    function onContextMenu(ev) {
         ev.preventDefault();
         if (!drag || !drag.moved) { drag = null; toggleMenu(); }
-    });
+    }
+    function bindSurface(el) {
+        if (!el) return;
+        el.addEventListener('pointerdown', onPointerDown);
+        el.addEventListener('pointermove', onPointerMove);
+        el.addEventListener('pointerup', function () { finishDrag(false); });
+        el.addEventListener('pointercancel', function () { finishDrag(true); });
+        // 右键同样弹菜单（鼠标用户的习惯）；拖动中的右键忽略
+        el.addEventListener('contextmenu', onContextMenu);
+    }
+    bindSurface(ch);
+    bindSurface(live2dLayer);
     sendHit();   // 立绘已缓存时 load 不再触发，这里兜底报一次
 })();
 </script>

@@ -1,15 +1,9 @@
-/* ============================================================
-   ElainaChat · Galgame 界面（参考 LingChat：背景 + 立绘舞台 + 底部对话框 + 角落菜单）
-   默认关闭；由设置「Galgame」段或界面内退出按钮控制
-   ============================================================ */
-#galgameLayer { display: none; position: fixed; inset: 0; z-index: 45;   /* 高于 sidebar/floatingMic(40)，低于一切弹窗(50+) —— OCR 二轮 S6 实测 */
+/* ElainaChat · Galgame 界面：样式经 manifest.styles 挂载，插件停用后自动失效 */
+#galgameLayer { display: none; position: fixed; inset: 0; z-index: 45;
 }
 #galgameLayer.on { display: block; }
 
-/* 场景背景由真实图片承担（#ggScene > .bgA/.bgB），旧 CSS 分层场景段已删除（OCR M5）。
-   ★ 2026-10：图片已搬到公共资源包「场景背景图」（scene-backgrounds），
-     不再在 galgame/img/bg/ 下 —— 因为视频通话也要用同一批图。
-     这里只是背景层样式，不含路径。 */
+/* 场景背景图来自公共资源包 scene-backgrounds（视频通话共用同一批图），这里只是背景层样式，不含路径 */
 
 /* 粒子层（星空/雨/樱） */
 #ggFx { position: absolute; inset: 0; pointer-events: none; }
@@ -77,7 +71,7 @@
 @media (max-width: 560px) {
   #ggMenu { flex-wrap: wrap; justify-content: flex-end; max-width: 62vw; }
   .gg-btn { height: 30px; padding: 0 8px; font-size: 11px; border-radius: 10px; }
-  #ggStage { bottom: 216px; }   /* 手机上让立绘停在对话框上方，避免只露头（OCR 视觉） */
+  #ggStage { bottom: 216px; }   /* 手机上让立绘停在对话框上方，避免只露头 */
   #ggAvatar { max-width: 104%; max-height: 118%; transform: translateY(9%); }
   #ggDialog { min-height: 132px; padding: 14px 16px 16px; border-radius: 18px; }
   #ggText { font-size: 15.5px; line-height: 1.75; max-height: 30vh; }
@@ -95,7 +89,7 @@
 #swGgSceneList { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; max-width: 100%; box-sizing: border-box; padding-bottom: 4px; scrollbar-width: thin; }
 #swGgSceneList .sw-gg-thumb { flex: 0 0 auto; }
 
-/* ============ 手机端构图强制生效（末尾高特异性，避免被其他规则覆盖） ============ */
+/* 手机端构图强制生效（末尾高特异性，避免被其他规则覆盖） */
 @media (max-width: 560px) {
   #galgameLayer #ggStage { bottom: 216px !important; }
   #galgameLayer #ggAvatar {
@@ -111,13 +105,13 @@
   #galgameLayer #ggAvatar { max-height: calc(100% * var(--gg-scale, 1)) !important; max-width: calc(68% * var(--gg-scale, 1)) !important; transform: translateY(7%) !important; object-position: bottom center !important; }
 }
 
-/* OCR 二轮 N5：呼吸动画的 keyframes 原本只在 pet.css（主界面不加载该文件），这里补一份 */
+/* 呼吸动画的 keyframes：pet.css 主界面不加载，这里补一份 */
 @keyframes pet-breathe { 0%, 100% { transform: translateY(7%) scale(1); } 50% { transform: translateY(6%) scale(1.006); } }
 @keyframes pet-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-/* OCR 二轮 N4：旧场景段删除后 vignette 变成无样式，补回四周压暗 */
+/* 场景四周压暗 */
 #ggScene .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 38%, transparent 42%, rgba(4,6,12,.62) 100%); pointer-events: none; }
 
-/* ============ 立绘缩放（置于文件最末，确保不被任何更早规则覆盖） ============ */
+/* 立绘缩放（置于文件最末，确保不被任何更早规则覆盖） */
 @media (min-width: 561px) {
   #galgameLayer #ggAvatar {
     max-height: calc(100% * var(--gg-scale, 1)) !important;
@@ -131,8 +125,7 @@
   }
 }
 
-/* ===== 情景演绎（Live2D）设置面板用到的样式 =====
-   随主包一起启用/停用。 */
+/* 情景演绎（Live2D）设置面板用到的样式，随主包一起启用/停用 */
 .custom-slider {
             -webkit-appearance: none;
             appearance: none;
@@ -166,8 +159,7 @@
         }
     .l2d-bg-opt.selected { outline: 2px solid #6366f1; outline-offset: 2px; box-shadow: 0 0 0 3px rgba(99,102,241,.35); }
 
-/* ===== 情景演绎设置页（合并后的统一入口）=====
-   全部用主题变量：浅色/深色跟着设置面板一起变。 */
+/* 情景演绎设置页：全部用主题变量，浅色/深色跟着设置面板一起变 */
 .gs-page { display: flex; flex-direction: column; gap: 14px; }
 .gs-intro { font-size: 12px; line-height: 1.8; color: var(--pixso-brown-soft); margin: 0 0 2px; }
 .gs-sec {
@@ -193,6 +185,7 @@
     padding: 14px; border-radius: 12px; text-align: center; font-size: 11px; line-height: 1.7;
     color: var(--pixso-brown-soft); border: 1px dashed var(--pixso-line);
 }
+.gs-empty-actions { margin-top: 8px; }
 /* 角色呈现：两张卡片式单选 */
 .gs-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 560px) { .gs-modes { grid-template-columns: 1fr; } }
@@ -238,3 +231,89 @@
 .gs-scene img { display: block; width: 100%; height: 52px; object-fit: cover; }
 .gs-scene span { display: block; padding: 4px 6px; font-size: 9.5px; color: var(--pixso-brown-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* 情景演绎舞台：随 style.css 统一由 manifest.styles 加载与停用回收 */
+/* 兼容不支持 inset 简写的浏览器内核（Chromium < 87）：用长属性兜底定位 */
+#live2d-call-host { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 950; display: none; }
+#live2d-call-host.open { display: block; }
+.live2d-stage { width: 100%; height: 100%; background: #0b0e14; position: relative; overflow: hidden; }
+.live2d-exit-btn {
+  position: absolute; top: 14px; right: 16px; z-index: 7;
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 15px; line-height: 1;
+  background: rgba(10,14,22,.52); border: 1px solid rgba(255,255,255,.22);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: background .15s, transform .15s;
+}
+.live2d-exit-btn:hover { background: rgba(239,68,68,.75); transform: scale(1.05); }
+/* 语音输入：聊天框那一行、发送键左边（和主界面的麦克风同一个位置习惯） */
+.gg-mic-btn {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.22); background: rgba(10,14,22,.78);
+  color: #fff; font-size: 16px; line-height: 1; transition: background .15s, transform .15s;
+}
+.gg-mic-btn:hover { background: rgba(255,255,255,.22); transform: scale(1.04); }
+.gg-mic-btn.is-listening {
+  background: rgba(239,68,68,.82); border-color: rgba(255,255,255,.4);
+  animation: gg-mic-beat 1.2s ease-in-out infinite;
+}
+@keyframes gg-mic-beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+.live2d-canvas-wrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+#live2d-canvas { width: 100%; height: 100%; display: block; }
+/* 立绘模式：立绘与 Live2D 共用同一个位置，切换时只换内容 */
+.live2d-portrait { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; align-items: flex-end; justify-content: center; pointer-events: none; }
+.live2d-portrait.on { display: flex; }
+#live2d-call-host.portrait #live2d-canvas { display: none; }
+#ggL2dPortraitImg { max-height: 88%; max-width: 78%; object-fit: contain; object-position: bottom center; filter: drop-shadow(0 18px 40px rgba(0,0,0,.5)); transition: opacity .25s ease; }
+#ggL2dPortraitImg.emo-swap { animation: gg-l2d-pop .32s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes gg-l2d-pop { from { opacity: .4; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.live2d-portrait-empty { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); max-width: 340px; text-align: center; color: rgba(255,255,255,.55); font-size: 12px; line-height: 1.8; padding: 14px 18px; border: 1px dashed rgba(255,255,255,.2); border-radius: 14px; }
+/* 气泡：半透明深色 + 打字机，输入行跟随气泡在文档流里（触屏无 hover 也能输入） */
+.live2d-bubble-wrap { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 4vw 92px; display: flex; justify-content: center; z-index: 4; pointer-events: none; }
+.live2d-gg-dialog { position: relative; width: min(1080px, 94vw); min-height: 150px; padding: 18px 26px 20px; border-radius: 22px; background: rgba(12,16,26,.62); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 18px 50px rgba(0,0,0,.42); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); color: #fff; pointer-events: auto; }
+#live2d-gg-name { display: inline-block; margin-bottom: 6px; font-size: 15px; font-weight: 800; color: #bfe3ff; }
+.gg-stext { min-height: 3.7em; max-height: 32vh; overflow-y: auto; font-size: 16.5px; line-height: 1.85; letter-spacing: .01em; color: #fff; white-space: pre-wrap; word-break: break-word; scrollbar-width: none; }
+.gg-stext::-webkit-scrollbar { display: none; }
+.gg-stext.typing::after { content: "▍"; margin-left: 2px; animation: gg-l2d-caret .9s steps(1) infinite; }
+@keyframes gg-l2d-caret { 50% { opacity: 0; } }
+.gg-srow { display: flex; gap: 10px; margin-top: 10px; }
+#live2d-gg-input { flex: 1 1 auto; height: 44px; border-radius: 14px; padding: 0 16px; border: 1px solid rgba(255,255,255,.22); background: rgba(10,14,22,.78); color: #fff; outline: none; font-size: 14px; }
+#live2d-gg-input::placeholder { color: rgba(255,255,255,.4); }
+#live2d-gg-send { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer; background: rgba(0,122,255,.85); color: #fff; font-size: 16px; }
+@media (max-width: 560px) {
+  .live2d-bubble-wrap { padding: 0 3vw 84px; }
+  .live2d-gg-dialog { min-height: 132px; padding: 14px 16px 16px; border-radius: 18px; }
+  .gg-stext { font-size: 15px; max-height: 30vh; }
+  #ggL2dPortraitImg { max-width: 100%; max-height: 100%; }
+}
+.live2d-name-tag { position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 5; color: rgba(255,255,255,.85); font-size: 13px; background: rgba(0,0,0,.4); padding: 4px 14px; border-radius: 999px; white-space: nowrap; }
+/* 鼠标跟随关闭时的提示：让"模型不动"自解释，点击可直接开启 */
+.live2d-follow-hint { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); color: #fcd34d; font-size: 12px; display: none; background: rgba(0,0,0,.55); padding: 5px 14px; border-radius: 999px; cursor: pointer; z-index: 6; white-space: nowrap; }
+.live2d-follow-hint.on { display: block; }
+.live2d-bottombar { position: absolute; bottom: 0; left: 0; right: 0; padding: 16px 20px calc(20px + env(safe-area-inset-bottom)); display: flex; gap: 14px; justify-content: center; align-items: center; z-index: 5; }
+.live2d-adjust-btn { background: rgba(255,255,255,.14); border: none; color: #fff; width: 54px; height: 54px; border-radius: 50%; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.live2d-adjust-btn:hover { background: rgba(255,255,255,.28); }
+.live2d-adjust-btn.active { background: rgba(129,199,255,.35); color: #fff; box-shadow: 0 0 0 2px rgba(129,199,255,.7); }
+.live2d-bg-panel { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 6; background: rgba(20,22,35,.92); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 16px; width: 320px; backdrop-filter: blur(10px); }
+.live2d-bg-panel.hidden { display: none; }
+.live2d-bg-head { color: #fff; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.live2d-bg-section { margin-bottom: 10px; }
+.live2d-bg-title { color: rgba(255,255,255,.65); font-size: 11px; margin-bottom: 6px; }
+.live2d-bg-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.live2d-bg-swatch { width: 36px; height: 36px; border-radius: 10px; cursor: pointer; border: 2px solid rgba(255,255,255,.15); position: relative; transition: transform .12s; }
+.live2d-bg-swatch:hover { transform: scale(1.1); border-color: #fff; }
+.live2d-bg-custom { display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(255,255,255,.08); }
+/* 模型调整框：虚线边框 + 8 个拖拽手柄（默认隐藏，点「调整」按钮开关） */
+.live2d-resize-box { position: absolute; z-index: 4; border: 1.5px dashed rgba(255,255,255,.6); box-sizing: border-box; display: none; cursor: move; touch-action: none; }
+.live2d-resize-box.show { display: block; }
+.live2d-resize-box.resizing { border-style: solid; border-color: rgba(129,199,255,.9); }
+.live2d-handle { position: absolute; width: 12px; height: 12px; background: #fff; border: 1.5px solid #0b0e14; border-radius: 3px; box-shadow: 0 0 4px rgba(0,0,0,.5); box-sizing: border-box; touch-action: none; }
+.live2d-handle[data-dir="nw"] { top: -7px; left: -7px; cursor: nwse-resize; }
+.live2d-handle[data-dir="n"] { top: -7px; left: 50%; margin-left: -6px; cursor: ns-resize; }
+.live2d-handle[data-dir="ne"] { top: -7px; right: -7px; cursor: nesw-resize; }
+.live2d-handle[data-dir="e"] { top: 50%; margin-top: -6px; right: -7px; cursor: ew-resize; }
+.live2d-handle[data-dir="se"] { bottom: -7px; right: -7px; cursor: nwse-resize; }
+.live2d-handle[data-dir="s"] { bottom: -7px; left: 50%; margin-left: -6px; cursor: ns-resize; }
+.live2d-handle[data-dir="sw"] { bottom: -7px; left: -7px; cursor: nesw-resize; }
+.live2d-handle[data-dir="w"] { top: 50%; margin-top: -6px; left: -7px; cursor: ew-resize; }
+.live2d-handle:hover { background: #bde0ff; }
